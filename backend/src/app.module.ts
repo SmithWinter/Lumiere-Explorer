@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import path from "node:path";
 
+import { AuthModule } from "./auth/auth.module";
+import { AuditModule } from "./audit/audit.module";
 import { LoggingModule } from "./common/logging.module";
 import { HealthModule } from "./health/health.module";
 
@@ -15,6 +17,8 @@ import { HealthModule } from "./health/health.module";
       ],
     }),
     LoggingModule,
+    AuthModule,
+    AuditModule,
     HealthModule,
   ],
 })
