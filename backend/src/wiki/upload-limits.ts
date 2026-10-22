@@ -1,0 +1,2 @@
+export const MAX_WIKI_UPLOAD_BYTES = 512 * 1024 * 1024;
+export const MAX_MARKDOWN_DOCUMENT_BYTES = 2 * 1024 * 1024;
