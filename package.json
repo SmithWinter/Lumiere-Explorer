@@ -1,0 +1,49 @@
+{
+  "name": "lumiere-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev:all",
+    "dev:frontend": "next dev",
+    "dev:backend": "npm run backend:dev",
+    "dev:all": "cross-env NODE_ENV=development concurrently --kill-others-on-fail --names frontend,backend --prefix \"[{name}]\" --prefix-colors blue,magenta \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "build": "npm run build:all",
+    "build:frontend": "next build",
+    "build:backend": "npm run backend:build",
+    "build:all": "npm run build:frontend && npm run build:backend",
+    "start": "npm run start:all",
+    "start:frontend": "next start",
+    "start:backend": "npm run backend:start",
+    "start:all": "cross-env NODE_ENV=production concurrently --kill-others-on-fail --names frontend,backend --prefix \"[{name}]\" --prefix-colors blue,magenta \"npm run start:frontend\" \"npm run start:backend\"",
+    "typecheck": "npm run typecheck:all",
+  "test:e2e": "playwright test e2e/01-auth-and-empty-workspace.spec.ts e2e/02-archify-workspace.spec.ts e2e/03-documents.spec.ts e2e/03-public-landing.spec.ts e2e/04-upload-routing.spec.ts e2e/05-knowledge-capabilities.spec.ts",
+    "typecheck:frontend": "tsc --noEmit",
+    "typecheck:backend": "npm run backend:typecheck",
+    "typecheck:all": "npm run typecheck:frontend && npm run typecheck:backend",
+    "preview": "next start",
+    "install:all": "npm install && npm run backend:install",
+    "backend:install": "npm install --prefix backend",
+    "backend:dev": "npm run start:dev --prefix backend",
+    "backend:build": "npm run build --prefix backend",
+    "backend:typecheck": "npm run typecheck --prefix backend",
+    "backend:start": "npm run start:prod --prefix backend"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "@tanstack/react-query": "^5.104.1",
+    "next": "16.4.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "sonner": "^2.0.8",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.1",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "concurrently": "^10.0.6",
+    "cross-env": "^10.1.0",
+    "typescript": "7.0.2"
+  }
+}
