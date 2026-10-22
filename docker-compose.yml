@@ -1,0 +1,82 @@
+services:
+  frontend:
+    image: ghcr.io/${WIKIEXPLORER_GHCR_OWNER:?WIKIEXPLORER_GHCR_OWNER is required}/lumiere-explorer-frontend:${WIKIEXPLORER_IMAGE_TAG:-main}
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - default
+      - traefik-proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-proxy"
+      - "traefik.http.middlewares.lumiere-explorer-redirect.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.lumiere-explorer-redirect.redirectscheme.permanent=true"
+      - "traefik.http.routers.lumiere-explorer-web.rule=Host(`${WIKIEXPLORER_TRAEFIK_HOST:?WIKIEXPLORER_TRAEFIK_HOST is required}`)"
+      - "traefik.http.routers.lumiere-explorer-web.entrypoints=web"
+      - "traefik.http.routers.lumiere-explorer-web.middlewares=lumiere-explorer-redirect"
+      - "traefik.http.routers.lumiere-explorer-web.priority=10"
+      - "traefik.http.routers.lumiere-explorer-web.service=lumiere-explorer-frontend"
+      - "traefik.http.routers.lumiere-explorer-web-secure.rule=Host(`${WIKIEXPLORER_TRAEFIK_HOST:?WIKIEXPLORER_TRAEFIK_HOST is required}`)"
+      - "traefik.http.routers.lumiere-explorer-web-secure.entrypoints=websecure"
+      - "traefik.http.routers.lumiere-explorer-web-secure.tls=true"
+      - "traefik.http.routers.lumiere-explorer-web-secure.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.lumiere-explorer-web-secure.priority=10"
+      - "traefik.http.routers.lumiere-explorer-web-secure.service=lumiere-explorer-frontend"
+      - "traefik.http.services.lumiere-explorer-frontend.loadbalancer.server.port=3000"
+
+  backend:
+    image: ghcr.io/${WIKIEXPLORER_GHCR_OWNER:?WIKIEXPLORER_GHCR_OWNER is required}/lumiere-explorer-backend:${WIKIEXPLORER_IMAGE_TAG:-main}
+    restart: unless-stopped
+    expose:
+      - "4000"
+    environment:
+      NODE_ENV: production
+      WIKIEXPLORER_BACKEND_PORT: "4000"
+      WIKIEXPLORER_FRONTEND_ORIGIN: "https://${WIKIEXPLORER_TRAEFIK_HOST:?WIKIEXPLORER_TRAEFIK_HOST is required}"
+      WIKIEXPLORER_DATA_DIR: /var/lib/lumiere-explorer
+      WIKIEXPLORER_AUTH_SECRET: "${WIKIEXPLORER_AUTH_SECRET:?WIKIEXPLORER_AUTH_SECRET is required}"
+      WIKIEXPLORER_ADMIN_EMAILS: "${WIKIEXPLORER_ADMIN_EMAILS:?WIKIEXPLORER_ADMIN_EMAILS is required}"
+      WIKIEXPLORER_RESEND_API_KEY: "${WIKIEXPLORER_RESEND_API_KEY:?WIKIEXPLORER_RESEND_API_KEY is required}"
+      WIKIEXPLORER_EMAIL_FROM: "${WIKIEXPLORER_EMAIL_FROM:?WIKIEXPLORER_EMAIL_FROM is required}"
+      WIKIEXPLORER_EXPOSE_DEV_OTP: "false"
+      WIKIEXPLORER_TRUST_PROXY_HOPS: "${WIKIEXPLORER_TRUST_PROXY_HOPS:-1}"
+      WIKIEXPLORER_OTP_RATE_WINDOW_MS: "${WIKIEXPLORER_OTP_RATE_WINDOW_MS:-900000}"
+      WIKIEXPLORER_OTP_REQUEST_EMAIL_LIMIT: "${WIKIEXPLORER_OTP_REQUEST_EMAIL_LIMIT:-3}"
+      WIKIEXPLORER_OTP_REQUEST_IP_LIMIT: "${WIKIEXPLORER_OTP_REQUEST_IP_LIMIT:-20}"
+      WIKIEXPLORER_OTP_VERIFY_IP_EMAIL_LIMIT: "${WIKIEXPLORER_OTP_VERIFY_IP_EMAIL_LIMIT:-10}"
+      WIKIEXPLORER_OTP_RATE_MAX_BUCKETS: "${WIKIEXPLORER_OTP_RATE_MAX_BUCKETS:-10000}"
+    volumes:
+      - lumiere_explorer_data:/var/lib/lumiere-explorer
+    networks:
+      - default
+      - traefik-proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-proxy"
+      - "traefik.http.routers.lumiere-explorer-api.rule=Host(`${WIKIEXPLORER_TRAEFIK_HOST:?WIKIEXPLORER_TRAEFIK_HOST is required}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.lumiere-explorer-api.entrypoints=web"
+      - "traefik.http.routers.lumiere-explorer-api.middlewares=lumiere-explorer-redirect"
+      - "traefik.http.routers.lumiere-explorer-api.priority=100"
+      - "traefik.http.routers.lumiere-explorer-api.service=lumiere-explorer-backend"
+      - "traefik.http.routers.lumiere-explorer-api-secure.rule=Host(`${WIKIEXPLORER_TRAEFIK_HOST:?WIKIEXPLORER_TRAEFIK_HOST is required}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.lumiere-explorer-api-secure.entrypoints=websecure"
+      - "traefik.http.routers.lumiere-explorer-api-secure.tls=true"
+      - "traefik.http.routers.lumiere-explorer-api-secure.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.lumiere-explorer-api-secure.priority=100"
+      - "traefik.http.routers.lumiere-explorer-api-secure.service=lumiere-explorer-backend"
+      - "traefik.http.services.lumiere-explorer-backend.loadbalancer.server.port=4000"
+
+volumes:
+  lumiere_explorer_data:
+
+networks:
+  traefik-proxy:
+    external: true

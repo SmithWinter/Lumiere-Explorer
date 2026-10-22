@@ -1,0 +1,49 @@
+name: lumiere-explorer
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${WIKIEXPLORER_BACKEND_HOST_PORT:-4000}:4000"
+    environment:
+      NODE_ENV: "${WIKIEXPLORER_BACKEND_NODE_ENV:-development}"
+      WIKIEXPLORER_BACKEND_PORT: "4000"
+      WIKIEXPLORER_FRONTEND_ORIGIN: "${WIKIEXPLORER_FRONTEND_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}"
+      WIKIEXPLORER_DATA_DIR: /var/lib/lumiere-explorer
+      WIKIEXPLORER_AUTH_SECRET: "${WIKIEXPLORER_AUTH_SECRET:-local-only-change-me-please-32-chars}"
+      WIKIEXPLORER_ADMIN_EMAILS: "${WIKIEXPLORER_ADMIN_EMAILS:-admin@lumiere.example.com}"
+      WIKIEXPLORER_RESEND_API_KEY: "${WIKIEXPLORER_RESEND_API_KEY:-}"
+      WIKIEXPLORER_EMAIL_FROM: "${WIKIEXPLORER_EMAIL_FROM:-Lumiere Explorer <explorer@example.test>}"
+      WIKIEXPLORER_EXPOSE_DEV_OTP: "${WIKIEXPLORER_EXPOSE_DEV_OTP:-true}"
+      WIKIEXPLORER_TRUST_PROXY_HOPS: "0"
+      WIKIEXPLORER_OTP_RATE_WINDOW_MS: "${WIKIEXPLORER_OTP_RATE_WINDOW_MS:-900000}"
+      WIKIEXPLORER_OTP_REQUEST_EMAIL_LIMIT: "${WIKIEXPLORER_OTP_REQUEST_EMAIL_LIMIT:-3}"
+      WIKIEXPLORER_OTP_REQUEST_IP_LIMIT: "${WIKIEXPLORER_OTP_REQUEST_IP_LIMIT:-20}"
+      WIKIEXPLORER_OTP_VERIFY_IP_EMAIL_LIMIT: "${WIKIEXPLORER_OTP_VERIFY_IP_EMAIL_LIMIT:-10}"
+      WIKIEXPLORER_OTP_RATE_MAX_BUCKETS: "${WIKIEXPLORER_OTP_RATE_MAX_BUCKETS:-10000}"
+    volumes:
+      - lumiere_explorer_data:/var/lib/lumiere-explorer
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        WIKIEXPLORER_NEXT_PUBLIC_API_URL: "${WIKIEXPLORER_NEXT_PUBLIC_API_URL:-http://localhost:4000/api}"
+    restart: unless-stopped
+    ports:
+      - "${WIKIEXPLORER_FRONTEND_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  lumiere_explorer_data:
+    name: lumiere_explorer_data
