@@ -6,6 +6,7 @@ import { AuthModule } from "./auth/auth.module";
 import { AuditModule } from "./audit/audit.module";
 import { LoggingModule } from "./common/logging.module";
 import { HealthModule } from "./health/health.module";
+import { WikiModule } from "./wiki/wiki.module";
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { HealthModule } from "./health/health.module";
     AuthModule,
     AuditModule,
     HealthModule,
+    WikiModule,
   ],
 })
 export class AppModule {}
