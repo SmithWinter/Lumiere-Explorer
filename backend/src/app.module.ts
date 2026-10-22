@@ -3,6 +3,7 @@ import { ConfigModule } from "@nestjs/config";
 import path from "node:path";
 
 import { LoggingModule } from "./common/logging.module";
+import { HealthModule } from "./health/health.module";
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { LoggingModule } from "./common/logging.module";
       ],
     }),
     LoggingModule,
+    HealthModule,
   ],
 })
 export class AppModule {}
