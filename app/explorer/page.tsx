@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { WikiEntryBootloader } from "@/components/wiki-entry-bootloader";
 import { WikiWorkspace } from "@/components/wiki-workspace";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function ExplorerPage() {
-  return <WikiWorkspace mode="explorer" />;
+  return (
+    <WikiEntryBootloader>
+      <WikiWorkspace mode="explorer" />
+    </WikiEntryBootloader>
+  );
 }

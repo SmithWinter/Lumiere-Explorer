@@ -49,6 +49,7 @@ import { WikiProfilePage } from "@/components/wiki-profile-page";
 import { MacDesktopShell, type MacDesktopCommand } from "@/components/wiki-mac-desktop";
 import { AuthCard } from "@/components/wiki-workspace/auth-card";
 import { WikiFlowDirectory } from "@/components/wiki-workspace/flow-directory";
+import { WikiTotpTool } from "@/components/wiki-totp-tool";
 import { UploadedFlowReader } from "@/components/uploaded-flow-reader";
 import { WikiConfirmModal, type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
 import {
@@ -391,6 +392,7 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
   const [resendSecondsRemaining, setResendSecondsRemaining] = useState(0);
   const [adminCommand, setAdminCommand] = useState<WikiAdminCommandRequest | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [totpOpenKey, setTotpOpenKey] = useState(0);
   const [readerTarget, setReaderTarget] = useState<WikiReaderTarget | null>(null);
   const [hasTrashItems, setHasTrashItems] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<WikiConfirmRequest | null>(null);
@@ -1439,6 +1441,13 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
             readerOpenKey={readerOpenKey}
             onReaderClose={() => setReaderTarget(null)}
             onReaderEmptyClick={() => showWikiToast("Chưa có tệp nào đang mở. Hãy chọn một tệp trong Tệp để mở trong Trình đọc file.", "info")}
+            totp={<WikiTotpTool key={totpOpenKey} />}
+            onTotpOpenChange={(open) => {
+              if (!open) {
+                // Remount on next open so any in-memory secret/code is discarded.
+                setTotpOpenKey((key) => key + 1);
+              }
+            }}
           >
             <div className="mac-finder-content">
               <div className="wiki-tree-home-layout">

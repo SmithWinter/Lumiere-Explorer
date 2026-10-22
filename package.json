@@ -16,7 +16,7 @@
     "start:backend": "npm run backend:start",
     "start:all": "cross-env NODE_ENV=production concurrently --kill-others-on-fail --names frontend,backend --prefix \"[{name}]\" --prefix-colors blue,magenta \"npm run start:frontend\" \"npm run start:backend\"",
     "typecheck": "npm run typecheck:all",
-  "test:e2e": "playwright test e2e/01-auth-and-empty-workspace.spec.ts e2e/02-archify-workspace.spec.ts e2e/03-documents.spec.ts e2e/03-public-landing.spec.ts e2e/04-upload-routing.spec.ts e2e/05-knowledge-capabilities.spec.ts",
+  "test:e2e": "playwright test e2e/01-auth-and-empty-workspace.spec.ts e2e/02-archify-workspace.spec.ts e2e/03-documents.spec.ts e2e/03-public-landing.spec.ts e2e/04-upload-routing.spec.ts e2e/05-knowledge-capabilities.spec.ts e2e/06-totp-tool.spec.ts",
     "typecheck:frontend": "tsc --noEmit",
     "typecheck:backend": "npm run backend:typecheck",
     "typecheck:all": "npm run typecheck:frontend && npm run typecheck:backend",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { WikiEntryBootloader } from "@/components/wiki-entry-bootloader";
 import { WikiLandingPage } from "@/components/wiki-landing-page";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  return <WikiLandingPage />;
+  return (
+    <WikiEntryBootloader>
+      <WikiLandingPage />
+    </WikiEntryBootloader>
+  );
 }

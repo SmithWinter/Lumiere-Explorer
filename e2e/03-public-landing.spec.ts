@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import {
   captureGuideScreenshot,
@@ -7,6 +7,70 @@ import {
 } from "./support/wiki-test-helpers";
 
 const guideHref = "/docs/lumiere-explorer-guide.pdf";
+const expectedBootLines = [
+  "[  OK  ] Initializing kernel",
+  "[  OK  ] Mounting knowledge volume",
+  "$ ssh operator@wiki.local",
+  "> Resolving wiki.local...",
+  "> Negotiating secure channel...",
+  "> Verifying host key...",
+  "[  OK  ] Remote session established",
+  "[  OK  ] Mounting /workspace",
+  "[  OK  ] Launching Finder shell",
+  "SYSTEM READY",
+];
+
+type BootSnapshot = {
+  controls: number;
+  footer: number;
+  lines: string[];
+  state: string | null;
+};
+
+async function installBootSnapshotObserver(page: Page) {
+  await page.addInitScript(() => {
+    const bootSnapshots: BootSnapshot[] = [];
+    const browserWindow = window as Window & {
+      __lumiereBootSnapshots?: BootSnapshot[];
+    };
+    browserWindow.__lumiereBootSnapshots = bootSnapshots;
+
+    const recordBootState = () => {
+      const bootloader = document.querySelector<HTMLElement>("[data-bootloader]");
+      if (!bootloader) {
+        return;
+      }
+
+      const snapshot = {
+        controls: bootloader.querySelectorAll("button, a").length,
+        footer: bootloader.querySelectorAll(".wiki-landing-bootloader-footer").length,
+        lines: Array.from(bootloader.querySelectorAll<HTMLElement>(".wiki-landing-bootloader-line"), (line) =>
+          line.textContent?.trim() ?? "",
+        ),
+        state: bootloader.dataset.bootState ?? null,
+      };
+      const previousSnapshot = bootSnapshots[bootSnapshots.length - 1];
+      if (JSON.stringify(previousSnapshot) !== JSON.stringify(snapshot)) {
+        bootSnapshots.push(snapshot);
+      }
+    };
+
+    new MutationObserver(recordBootState).observe(document, {
+      attributes: true,
+      attributeFilter: ["data-boot-state"],
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    recordBootState();
+  });
+}
+
+async function readBootSnapshots(page: Page) {
+  return page.evaluate(() =>
+    (window as Window & { __lumiereBootSnapshots?: BootSnapshot[] }).__lumiereBootSnapshots ?? [],
+  );
+}
 
 test("public landing explains the workspace without requesting workspace data", async ({ page }) => {
   const assertNoDiagnostics = installBrowserDiagnostics(page);
@@ -18,8 +82,23 @@ test("public landing explains the workspace without requesting workspace data", 
     }
   });
 
-  await page.goto("/");
+  await installBootSnapshotObserver(page);
+
+  await page.goto("/", { waitUntil: "commit" });
+  const bootloader = page.locator("[data-bootloader]");
+  const landing = page.locator("main#main-content");
   await expect(page.getByRole("heading", { name: "Chào mừng đến với wiki." })).toBeVisible();
+  await expect(landing).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(bootloader).toHaveCount(0);
+  const bootSnapshots = await readBootSnapshots(page);
+  expect(bootSnapshots.length).toBeGreaterThan(0);
+  expect(bootSnapshots.find((snapshot) => snapshot.state === "ready")).toEqual({
+    controls: 0,
+    footer: 0,
+    lines: expectedBootLines,
+    state: "ready",
+  });
   await expect(page.getByText("Setup Assistant", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Finder" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Trình đọc" })).toBeVisible();
@@ -73,5 +152,73 @@ test("public landing explains the workspace without requesting workspace data", 
   await page.goto("/explorer");
   await expect(page).toHaveURL(/\/explorer\/?$/);
   await expect(page.getByRole("heading", { name: "Lumiere Explorer" })).toBeVisible();
+  const explorerBootSnapshots = await readBootSnapshots(page);
+  expect(explorerBootSnapshots.find((snapshot) => snapshot.state === "ready")).toEqual({
+    controls: 0,
+    footer: 0,
+    lines: expectedBootLines,
+    state: "ready",
+  });
+  await assertNoDiagnostics();
+});
+
+test("public landing completes the boot sequence without motion delays when reduced motion is enabled", async ({ page }) => {
+  const assertNoDiagnostics = installBrowserDiagnostics(page);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/", { waitUntil: "commit" });
+
+  const bootloader = page.locator("[data-bootloader]");
+  await expect(page.getByRole("heading", { name: "Chào mừng đến với wiki." })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(bootloader).toHaveCount(0);
+  await assertNoDiagnostics();
+});
+
+test("bootloader keeps the remote channel fixed while the handshake log grows", async ({ page }) => {
+  const assertNoDiagnostics = installBrowserDiagnostics(page);
+
+  await page.setViewportSize({ width: 1400, height: 512 });
+  await page.goto("/", { waitUntil: "commit" });
+
+  const bootloader = page.locator("[data-bootloader]");
+  await expect(bootloader).toBeVisible();
+  await expect(
+    page.locator(".wiki-landing-bootloader-log").getByText("> Verifying host key...", { exact: true }),
+  ).toBeVisible();
+
+  const terminalLog = page.locator(".wiki-landing-bootloader-log");
+  const terminalMetricsBefore = await terminalLog.evaluate((element) => ({
+    consoleHeight: element.parentElement?.getBoundingClientRect().height ?? null,
+    logHeight: element.getBoundingClientRect().height,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(terminalMetricsBefore.overflowY).toBe("auto");
+  expect(terminalMetricsBefore.logHeight).toBeLessThan(terminalMetricsBefore.consoleHeight ?? 0);
+
+  const terminalBox = await terminalLog.boundingBox();
+  if (!terminalBox) {
+    throw new Error("Remote channel log did not expose a visible terminal viewport");
+  }
+
+  await page.mouse.move(terminalBox.x + terminalBox.width / 2, terminalBox.y + terminalBox.height / 2);
+  await page.mouse.wheel(0, 900);
+
+  const viewportBounds = await page.evaluate(() => {
+    const boot = document.querySelector<HTMLElement>("[data-bootloader]");
+    const consolePanel = document.querySelector<HTMLElement>(".wiki-landing-bootloader-console");
+    return {
+      documentHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+      scrollY: window.scrollY,
+      bootTop: boot?.getBoundingClientRect().top ?? null,
+      consoleHeight: consolePanel?.getBoundingClientRect().height ?? null,
+    };
+  });
+
+  expect(viewportBounds.documentHeight).toBeLessThanOrEqual(viewportBounds.innerHeight);
+  expect(viewportBounds.scrollY).toBe(0);
+  expect(viewportBounds.bootTop).toBe(0);
+  expect(viewportBounds.consoleHeight).toBe(terminalMetricsBefore.consoleHeight);
   await assertNoDiagnostics();
 });

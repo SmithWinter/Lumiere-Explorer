@@ -12,10 +12,10 @@ import type { WikiUser } from "@/lib/wiki-types";
 
 export type MacDesktopCommand = "finder" | "trash";
 
-type MacDesktopWindow = "finder" | "settings" | "reader";
-type MacDesktopPrimaryWindow = Exclude<MacDesktopWindow, "reader">;
-type MacDesktopShortcut = MacDesktopWindow | "reader" | "trash";
-type MacDesktopDockTone = "finder" | "settings" | "reader" | "trash";
+type MacDesktopWindow = "finder" | "settings" | "reader" | "totp";
+type MacDesktopPrimaryWindow = Exclude<MacDesktopWindow, "reader" | "totp">;
+type MacDesktopShortcut = MacDesktopWindow | "reader" | "totp" | "trash";
+type MacDesktopDockTone = "finder" | "settings" | "reader" | "totp" | "trash";
 type MacWindowPhase = "closed" | "opening" | "open" | "closing";
 
 type MacDesktopShellProps = {
@@ -32,6 +32,8 @@ type MacDesktopShellProps = {
   readerOpenKey?: string | null;
   onReaderClose?: () => void;
   onReaderEmptyClick?: () => void;
+  totp?: ReactNode;
+  onTotpOpenChange?: (open: boolean) => void;
   children: ReactNode;
 };
 
@@ -67,6 +69,8 @@ export function MacDesktopShell({
   readerOpenKey = null,
   onReaderClose,
   onReaderEmptyClick,
+  totp,
+  onTotpOpenChange,
   children,
 }: MacDesktopShellProps) {
   const desktopRef = useRef<HTMLDivElement>(null);
@@ -76,6 +80,7 @@ export function MacDesktopShell({
   const settingsRef = useRef<HTMLElement>(null);
   const readerRef = useRef<HTMLElement>(null);
   const readerMountedRef = useRef(false);
+  const totpRef = useRef<HTMLElement>(null);
   const focusPulseTimeoutRef = useRef<number | null>(null);
   const [appleMenuOpen, setAppleMenuOpen] = useState(false);
   const [activeWindow, setActiveWindow] = useState<MacDesktopWindow | null>(initialWindow === "none" ? null : initialWindow);
@@ -92,18 +97,25 @@ export function MacDesktopShell({
   const [readerPhase, setReaderPhase] = useState<MacWindowPhase>("closed");
   const [readerMinimized, setReaderMinimized] = useState(false);
   const [readerMaximized, setReaderMaximized] = useState(false);
+  const [totpMounted, setTotpMounted] = useState(false);
+  const [totpPhase, setTotpPhase] = useState<MacWindowPhase>("closed");
+  const [totpMinimized, setTotpMinimized] = useState(false);
+  const [totpMaximized, setTotpMaximized] = useState(false);
   const [finderFocused, setFinderFocused] = useState(false);
   const [settingsFocused, setSettingsFocused] = useState(false);
   const [readerFocused, setReaderFocused] = useState(false);
+  const [totpFocused, setTotpFocused] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const finderLabel = activeCommand === "trash" ? "Thùng rác" : "Tệp";
   const activeAppLabel = activeWindow === "reader" && readerMounted && !readerMinimized
     ? "Trình đọc file"
-    : activeWindow === "settings" && settingsMounted && !settingsMinimized
-    ? "Cài đặt"
-    : activeWindow === "finder" && finderMounted && !finderMinimized
-      ? finderLabel
-      : "Lumiere Explorer";
+    : activeWindow === "totp" && totpMounted && !totpMinimized
+      ? "TOTP One-Time Tool"
+      : activeWindow === "settings" && settingsMounted && !settingsMinimized
+      ? "Cài đặt"
+      : activeWindow === "finder" && finderMounted && !finderMinimized
+        ? finderLabel
+        : "Lumiere Explorer";
 
   useEffect(() => {
     const updateClock = () => setNow(new Date());
@@ -159,7 +171,9 @@ export function MacDesktopShell({
       ? finderRef
       : activeWindow === "settings"
         ? settingsRef
-        : readerRef;
+        : activeWindow === "totp"
+          ? totpRef
+          : readerRef;
     activeRef.current?.focus({ preventScroll: true });
   }, [activeWindow]);
 
@@ -167,6 +181,7 @@ export function MacDesktopShell({
     setFinderFocused(windowId === "finder");
     setSettingsFocused(windowId === "settings");
     setReaderFocused(windowId === "reader");
+    setTotpFocused(windowId === "totp");
     if (focusPulseTimeoutRef.current !== null) {
       window.clearTimeout(focusPulseTimeoutRef.current);
     }
@@ -175,6 +190,7 @@ export function MacDesktopShell({
       setFinderFocused(false);
       setSettingsFocused(false);
       setReaderFocused(false);
+      setTotpFocused(false);
     }, 520);
   };
 
@@ -201,6 +217,9 @@ export function MacDesktopShell({
       }
       if (windowId === "settings") {
         return settingsMounted && !settingsMinimized && settingsPhase !== "closing";
+      }
+      if (windowId === "totp") {
+        return totpMounted && !totpMinimized && totpPhase !== "closing";
       }
       return readerMounted && !readerMinimized && readerPhase !== "closing";
     };
@@ -250,6 +269,35 @@ export function MacDesktopShell({
     }
   };
 
+  const openTotp = () => {
+    setAppleMenuOpen(false);
+    setTotpMinimized(false);
+    if (!totpMounted || totpPhase === "closed") {
+      setTotpMounted(true);
+      setTotpPhase("opening");
+    } else if (totpPhase === "closing") {
+      setTotpPhase("open");
+    }
+    focusWindow("totp");
+    onTotpOpenChange?.(true);
+  };
+
+  const closeTotp = () => {
+    if (!totpMounted || totpPhase === "closing") {
+      return;
+    }
+    setTotpMinimized(false);
+    setTotpFocused(false);
+    setTotpPhase("closing");
+    if (activeWindow === "totp") {
+      const nextWindow = visibleWindowAfter("totp");
+      setActiveWindow(nextWindow);
+      if (nextWindow) {
+        pulseWindowFocus(nextWindow);
+      }
+    }
+  };
+
   const openWindow = (nextWindow: MacDesktopPrimaryWindow) => {
     setAppleMenuOpen(false);
     if (nextWindow === "finder") {
@@ -286,6 +334,12 @@ export function MacDesktopShell({
       }
       setSettingsPhase("open");
       setSettingsMinimized(true);
+    } else if (windowId === "totp") {
+      if (!totpMounted || totpPhase === "closing") {
+        return;
+      }
+      setTotpPhase("open");
+      setTotpMinimized(true);
     } else {
       if (!readerMounted || readerPhase === "closing") {
         return;
@@ -314,6 +368,11 @@ export function MacDesktopShell({
         return;
       }
       setSettingsMaximized((maximized) => !maximized);
+    } else if (windowId === "totp") {
+      if (!totpMounted || totpPhase === "closing") {
+        return;
+      }
+      setTotpMaximized((maximized) => !maximized);
     } else {
       if (!readerMounted || readerPhase === "closing") {
         return;
@@ -432,6 +491,33 @@ export function MacDesktopShell({
     }
   };
 
+  const handleTotpAnimationEnd = (event: ReactAnimationEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+
+    if (event.animationName === "mac-window-scale-open" || event.animationName === "mac-reader-window-scale-open") {
+      setTotpPhase((phase) => phase === "opening" ? "open" : phase);
+      return;
+    }
+
+    if (
+      event.animationName !== "mac-window-scale-close"
+      && event.animationName !== "mac-reader-window-scale-close"
+      || totpPhase !== "closing"
+    ) {
+      return;
+    }
+
+    setTotpMounted(false);
+    setTotpPhase("closed");
+    setTotpMinimized(false);
+    onTotpOpenChange?.(false);
+    if (activeWindow === "totp") {
+      setActiveWindow(visibleWindowAfter("totp"));
+    }
+  };
+
   const dockItems: Array<{
     key: MacDesktopShortcut;
     label: string;
@@ -456,6 +542,13 @@ export function MacDesktopShell({
       tone: "settings",
       icon: <img className="mac-desktop-dock-app-icon" src="/macos-settings-icon.png" alt="" aria-hidden="true" />,
       onClick: openSettings,
+    },
+    {
+      key: "totp",
+      label: "TOTP One-Time Tool",
+      tone: "totp",
+      icon: <img className="mac-desktop-dock-app-icon" src="/lumiere-totp-icon.png" alt="" aria-hidden="true" />,
+      onClick: openTotp,
     },
   ];
 
@@ -532,9 +625,11 @@ export function MacDesktopShell({
             {dockItems.map((shortcut) => {
               const isActive = shortcut.key === "reader"
                 ? readerMounted
-                : shortcut.key === "settings"
-                ? settingsMounted
-                : finderMounted && (shortcut.key === "trash" ? activeCommand === "trash" : activeCommand === "finder");
+                : shortcut.key === "totp"
+                  ? totpMounted
+                  : shortcut.key === "settings"
+                  ? settingsMounted
+                  : finderMounted && (shortcut.key === "trash" ? activeCommand === "trash" : activeCommand === "finder");
 
               return (
                 <div
@@ -692,6 +787,49 @@ export function MacDesktopShell({
               </div>
             </header>
             <div className="mac-reader-window-body">{reader}</div>
+          </section>
+        ) : null}
+
+        {totpMounted ? (
+          <section
+            ref={totpRef}
+            className={`mac-totp-window wiki-liquid-glass-window${totpFocused ? " is-focused" : ""}${totpMinimized ? " is-minimized" : ""}${totpMaximized ? " is-maximized" : ""}${totpPhase === "opening" ? " is-scale-opening" : totpPhase === "closing" ? " is-scale-closing" : ""}`}
+            style={{ zIndex: windowZIndex("totp") }}
+            tabIndex={-1}
+            aria-label="TOTP One-Time Tool"
+            aria-hidden={totpMinimized || undefined}
+            onPointerDown={() => focusWindow("totp", false)}
+            onAnimationEnd={handleTotpAnimationEnd}
+          >
+            <header className="mac-reader-titlebar">
+              <div className="mac-finder-traffic-lights">
+                <button
+                  className="is-close"
+                  type="button"
+                  aria-label="Đóng cửa sổ TOTP One-Time Tool"
+                  onClick={closeTotp}
+                />
+                <button
+                  className="is-minimize"
+                  type="button"
+                  aria-label="Thu nhỏ cửa sổ TOTP One-Time Tool"
+                  onClick={() => minimizeWindow("totp")}
+                />
+                <button
+                  className="is-zoom"
+                  type="button"
+                  aria-label={totpMaximized ? "Khôi phục kích thước cửa sổ TOTP One-Time Tool" : "Phóng to cửa sổ TOTP One-Time Tool"}
+                  aria-pressed={totpMaximized}
+                  onClick={() => toggleMaximizeWindow("totp")}
+                />
+              </div>
+              <div className="mac-reader-title">
+                <img src="/lumiere-totp-icon.png" alt="" aria-hidden="true" />
+                <strong>TOTP One-Time Tool</strong>
+                <span>Lumiere Explorer</span>
+              </div>
+            </header>
+            <div className="mac-reader-window-body">{totp}</div>
           </section>
         ) : null}
       </main>
