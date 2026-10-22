@@ -1,0 +1,177 @@
+name: Docker CI/CD
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the selected revision to Hostinger after publishing images
+        required: false
+        default: false
+        type: boolean
+      publish_only:
+        description: Publish and deploy without the quality gate for an intentional recovery run
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  WIKIEXPLORER_PNPM_VERSION: 12.11.2
+  WIKIEXPLORER_GHCR_OWNER: ${{ github.repository_owner }}
+
+jobs:
+  quality:
+    name: Quality gate
+    if: >-
+      !(
+        github.event_name == 'workflow_dispatch' &&
+        inputs.publish_only == true
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: ${{ env.WIKIEXPLORER_PNPM_VERSION }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Typecheck
+        run: pnpm run typecheck:all
+
+      - name: Backend tests
+        run: pnpm --dir backend test
+
+      - name: Production build
+        run: pnpm run build:all
+
+      - name: Validate production Compose contract
+        run: docker compose --env-file .env.production.example -f docker-compose.yml config --quiet
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: pnpm test:e2e
+
+  publish:
+    name: Publish ${{ matrix.name }} image
+    if: >-
+      always() &&
+      github.event_name != 'pull_request' &&
+      (needs.quality.result == 'success' || inputs.publish_only == true)
+    needs: quality
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: frontend
+            image: lumiere-explorer-frontend
+            dockerfile: docker/frontend.Dockerfile
+            build-args: WIKIEXPLORER_NEXT_PUBLIC_API_URL=/api
+          - name: backend
+            image: lumiere-explorer-backend
+            dockerfile: docker/backend.Dockerfile
+            build-args: ""
+    steps:
+      - name: Check out source
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate image metadata
+        id: metadata
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ghcr.io/${{ env.WIKIEXPLORER_GHCR_OWNER }}/${{ matrix.image }}
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+            type=ref,event=tag
+
+      - name: Build and push image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}
+          build-args: ${{ matrix.build-args }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    name: Deploy to Hostinger
+    if: >-
+      always() &&
+      needs.publish.result == 'success' &&
+      github.ref == 'refs/heads/main' &&
+      vars.WIKIEXPLORER_HOSTINGER_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'push' || inputs.deploy == true)
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Deploy Compose project
+        uses: hostinger/deploy-on-vps@b0868cec74bfa63af6bfa7bdb0dfee2f9bef13ea # v2
+        with:
+          api-key: ${{ secrets.HOSTINGER_API_KEY }}
+          virtual-machine: ${{ vars.HOSTINGER_VM_ID }}
+          project-name: lumiere-explorer
+          docker-compose-path: docker-compose.yml
+          environment-variables: |
+            NODE_ENV=production
+            WIKIEXPLORER_NEXT_PUBLIC_API_URL=/api
+            WIKIEXPLORER_FRONTEND_ORIGIN=https://${{ vars.WIKIEXPLORER_HOSTINGER_DOMAIN }}
+            WIKIEXPLORER_BACKEND_PORT=4000
+            WIKIEXPLORER_GHCR_OWNER=${{ env.WIKIEXPLORER_GHCR_OWNER }}
+            WIKIEXPLORER_IMAGE_TAG=${{ github.sha }}
+            WIKIEXPLORER_TRAEFIK_HOST=${{ vars.WIKIEXPLORER_HOSTINGER_DOMAIN }}
+            WIKIEXPLORER_DATA_DIR=/var/lib/lumiere-explorer
+            WIKIEXPLORER_AUTH_SECRET=${{ secrets.WIKIEXPLORER_AUTH_SECRET }}
+            WIKIEXPLORER_ADMIN_EMAILS=${{ vars.WIKIEXPLORER_ADMIN_EMAILS }}
+            WIKIEXPLORER_EXPOSE_DEV_OTP=false
+            WIKIEXPLORER_TRUST_PROXY_HOPS=${{ vars.WIKIEXPLORER_TRUST_PROXY_HOPS || '1' }}
+            WIKIEXPLORER_OTP_RATE_WINDOW_MS=${{ vars.WIKIEXPLORER_OTP_RATE_WINDOW_MS || '900000' }}
+            WIKIEXPLORER_OTP_REQUEST_EMAIL_LIMIT=${{ vars.WIKIEXPLORER_OTP_REQUEST_EMAIL_LIMIT || '3' }}
+            WIKIEXPLORER_OTP_REQUEST_IP_LIMIT=${{ vars.WIKIEXPLORER_OTP_REQUEST_IP_LIMIT || '20' }}
+            WIKIEXPLORER_OTP_VERIFY_IP_EMAIL_LIMIT=${{ vars.WIKIEXPLORER_OTP_VERIFY_IP_EMAIL_LIMIT || '10' }}
+            WIKIEXPLORER_OTP_RATE_MAX_BUCKETS=${{ vars.WIKIEXPLORER_OTP_RATE_MAX_BUCKETS || '10000' }}
+            WIKIEXPLORER_RESEND_API_KEY=${{ secrets.WIKIEXPLORER_RESEND_API_KEY }}
+            WIKIEXPLORER_EMAIL_FROM=${{ secrets.WIKIEXPLORER_EMAIL_FROM }}
