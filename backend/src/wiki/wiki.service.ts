@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
-import { access, cp, mkdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
 
@@ -21,6 +21,7 @@ import {
 import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { categories, documents, flows } from "../database/schema";
 import { wikiDataDirectory } from "../common/storage-path";
+import { copyFileExclusive, moveFileExclusive, readFileHead, stagedUploadPath } from "../common/staged-upload";
 import { ZipService, type ZipArchiveInspection } from "./zip.service";
 import { allocateNextFlowTitle, normalizeFlowTitle } from "./flow-title";
 import { SearchIndexService } from "./search-index.service";
@@ -63,6 +64,15 @@ export type WikiTrashSnapshot = {
 const WORKSPACE_CACHE_TTL_MS = 15_000;
 export { MAX_MARKDOWN_DOCUMENT_BYTES } from "./upload-limits";
 export const MAX_DOCUMENT_UPLOAD_BYTES = MAX_WIKI_UPLOAD_BYTES;
+// Long enough for every PDF and image signature checked by hasDocumentFileSignature.
+const DOCUMENT_SIGNATURE_BYTES = 16;
+
+/** Small in-memory Markdown content, or a large upload already spooled to disk. */
+type DocumentContent = Buffer | { path: string; sizeBytes: number };
+
+function documentContentSize(content: DocumentContent) {
+  return Buffer.isBuffer(content) ? content.byteLength : content.sizeBytes;
+}
 
 function mapCategory(row: CategoryRow): CategoryRecord {
   return {
@@ -769,19 +779,20 @@ export class WikiService {
       documentType: "markdown",
       mimeType: "text/markdown; charset=utf-8",
       fileExtension: ".md",
-      buffer: content,
+      content,
     });
   }
 
   async uploadDocument(user: AuthUser, input: UploadDocumentDto, file: Express.Multer.File) {
-    if (!file?.buffer || !file.originalname) {
+    const uploadPath = stagedUploadPath(file);
+    if (!uploadPath || !file.originalname) {
       throw new BadRequestException("Vui lòng chọn tệp PDF, Markdown hoặc hình ảnh PNG/JPEG/GIF/WebP.");
     }
     const definition = documentFileDefinitionForName(file.originalname);
     if (!definition) {
       throw new BadRequestException("Chỉ hỗ trợ tệp .pdf, .md, .markdown, .png, .jpg, .jpeg, .gif hoặc .webp.");
     }
-    const buffer = this.validateDocumentContent(file.buffer, definition);
+    const content = await this.validateUploadedDocument(uploadPath, file.size, definition);
     const title = this.normalizeDocumentTitle(input.title, this.documentTitleFromFileName(file.originalname));
     const categoryId = this.normalizeDocumentCategoryId(input.categoryId);
     return this.createDocumentFile(user, {
@@ -791,7 +802,7 @@ export class WikiService {
       documentType: definition.documentType,
       mimeType: definition.mimeType,
       fileExtension: definition.extension,
-      buffer,
+      content,
       overwrite: input.overwrite ?? false,
     });
   }
@@ -1014,7 +1025,7 @@ export class WikiService {
     let restoredVersion: { id: string } | null = null;
     try {
       await mkdir(this.documentStorageDirectory(), { recursive: true });
-      await writeFile(stagedPath, historical.buffer, { flag: "wx" });
+      await copyFileExclusive(historical.path, stagedPath);
       previousVersion = await this.versionService.recordDocumentVersion(user, row);
       try {
         await rename(currentPath, backupPath);
@@ -1030,7 +1041,7 @@ export class WikiService {
       const updateResult = this.database.orm.update(documents).set({
         originalFileName: historical.version.originalFileName,
         mimeType: historical.version.mimeType,
-        sizeBytes: historical.buffer.byteLength,
+        sizeBytes: historical.sizeBytes,
         updatedAt,
       }).where(and(eq(documents.id, row.id), isNull(documents.trashedAt))).run();
       if (updateResult.changes !== 1) {
@@ -1102,7 +1113,7 @@ export class WikiService {
     }
     const filePath = this.documentStoragePath(row.storageKey, row.documentType);
     try {
-      return { document: mapDocument(row), buffer: await readFile(filePath) };
+      return { document: mapDocument(row), filePath, sizeBytes: (await stat(filePath)).size };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
         throw new NotFoundException("Không tìm thấy nội dung File.");
@@ -1129,7 +1140,7 @@ export class WikiService {
     documentType: DocumentType;
     mimeType: string;
     fileExtension: string;
-    buffer: Buffer;
+    content: DocumentContent;
     overwrite?: boolean;
   }) {
     if (input.overwrite !== undefined) {
@@ -1160,7 +1171,8 @@ export class WikiService {
     const targetPath = this.documentStoragePath(storageKey, input.documentType);
     const temporaryPath = path.join(this.documentStorageDirectory(), `.${id}.${randomUUID()}.writing`);
     await mkdir(this.documentStorageDirectory(), { recursive: true });
-    await writeFile(temporaryPath, input.buffer, { flag: "wx" });
+    await this.writeDocumentContent(input.content, temporaryPath);
+    const sizeBytes = documentContentSize(input.content);
     let databaseInserted = false;
     let createdVersion: { id: string } | null = null;
     let searchIndexed = false;
@@ -1175,7 +1187,7 @@ export class WikiService {
         storageKey,
         documentType: input.documentType,
         mimeType: input.mimeType,
-        sizeBytes: input.buffer.byteLength,
+        sizeBytes,
         createdAt: now,
         updatedAt: now,
         createdBy: user.id,
@@ -1189,7 +1201,7 @@ export class WikiService {
         storageKey,
         documentType: input.documentType,
         mimeType: input.mimeType,
-        sizeBytes: input.buffer.byteLength,
+        sizeBytes,
         createdAt: now,
         updatedAt: now,
         createdBy: user.id,
@@ -1202,7 +1214,7 @@ export class WikiService {
         action: "document.created",
         entityKind: "document",
         entityId: id,
-        metadata: { documentType: input.documentType, sizeBytes: input.buffer.byteLength },
+        metadata: { documentType: input.documentType, sizeBytes },
       });
       this.invalidateWorkspaceCache();
       return createdRow;
@@ -1227,7 +1239,7 @@ export class WikiService {
     documentType: DocumentType;
     mimeType: string;
     fileExtension: string;
-    buffer: Buffer;
+    content: DocumentContent;
   }) {
     const currentPath = this.documentStoragePath(row.storageKey, row.documentType);
     const nextStorageKey = row.documentType === "image" ? `${row.id}${input.fileExtension}` : row.storageKey;
@@ -1241,7 +1253,7 @@ export class WikiService {
 
     try {
       await mkdir(this.documentStorageDirectory(), { recursive: true });
-      await writeFile(temporaryPath, input.buffer, { flag: "wx" });
+      await this.writeDocumentContent(input.content, temporaryPath);
       previousVersion = await this.versionService.recordDocumentVersion(user, row);
       try {
         await rename(currentPath, previousPath);
@@ -1259,7 +1271,7 @@ export class WikiService {
         originalFileName: input.originalFileName,
         storageKey: nextStorageKey,
         mimeType: input.mimeType,
-        sizeBytes: input.buffer.byteLength,
+        sizeBytes: documentContentSize(input.content),
         updatedAt,
       }).where(and(eq(documents.id, row.id), isNull(documents.trashedAt))).run();
       if (updateResult.changes !== 1) {
@@ -1280,7 +1292,7 @@ export class WikiService {
         action: "document.replaced",
         entityKind: "document",
         entityId: row.id,
-        metadata: { documentType: row.documentType, sizeBytes: input.buffer.byteLength },
+        metadata: { documentType: row.documentType, sizeBytes: documentContentSize(input.content) },
       });
       await rm(previousPath, { force: true }).catch(() => undefined);
       this.invalidateWorkspaceCache();
@@ -1370,17 +1382,30 @@ export class WikiService {
     return Buffer.from(content, "utf8");
   }
 
-  private validateDocumentContent(buffer: Buffer, definition: DocumentFileDefinition) {
+  private async validateUploadedDocument(
+    uploadPath: string,
+    sizeBytes: number,
+    definition: DocumentFileDefinition,
+  ): Promise<DocumentContent> {
     if (definition.documentType === "markdown") {
-      return this.validateMarkdownContent(buffer);
+      // Reading one byte past the limit is enough for the size check to reject oversized files.
+      return this.validateMarkdownContent(await readFileHead(uploadPath, MAX_MARKDOWN_DOCUMENT_BYTES + 1));
     }
-    if (buffer.byteLength === 0 || buffer.byteLength > MAX_DOCUMENT_UPLOAD_BYTES) {
+    if (sizeBytes === 0 || sizeBytes > MAX_DOCUMENT_UPLOAD_BYTES) {
       throw new BadRequestException(`Tệp ${definition.documentType === "pdf" ? "PDF" : "hình ảnh"} phải lớn hơn 0 và không vượt quá 512 MB.`);
     }
-    if (!hasDocumentFileSignature(buffer, definition)) {
+    if (!hasDocumentFileSignature(await readFileHead(uploadPath, DOCUMENT_SIGNATURE_BYTES), definition)) {
       throw new BadRequestException(`Tệp ${definition.documentType === "pdf" ? "PDF" : "hình ảnh"} không có chữ ký hợp lệ hoặc nội dung không khớp phần mở rộng.`);
     }
-    return buffer;
+    return { path: uploadPath, sizeBytes };
+  }
+
+  private async writeDocumentContent(content: DocumentContent, targetPath: string) {
+    if (Buffer.isBuffer(content)) {
+      await writeFile(targetPath, content, { flag: "wx" });
+      return;
+    }
+    await moveFileExclusive(content.path, targetPath);
   }
 
   private storageDirectory() {
@@ -1562,7 +1587,7 @@ export class WikiService {
       throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
     }
     const historical = await this.versionService.readPayload("flow", flowId, versionId);
-    const inspection = this.zipService.inspect(historical.buffer);
+    const inspection = await this.zipService.inspect(historical.path);
     const storageDirectory = this.storageDirectory();
     const currentArchivePath = this.storagePath(row.storageKey);
     const archiveExtension = path.extname(row.storageKey).toLocaleLowerCase("en-US") === ".zip" ? ".zip" : ".archify";
@@ -1582,8 +1607,8 @@ export class WikiService {
 
     try {
       await mkdir(storageDirectory, { recursive: true });
-      await writeFile(stagedArchivePath, historical.buffer, { flag: "wx" });
-      const extraction = await this.extractFlowFilesToDirectory(historical.buffer, stagedExtractedDirectory, inspection);
+      await copyFileExclusive(historical.path, stagedArchivePath);
+      const extraction = await this.extractFlowFilesToDirectory(stagedArchivePath, stagedExtractedDirectory, inspection);
       previousVersion = await this.versionService.recordFlowVersion(user, row);
       try {
         await rename(currentArchivePath, backupArchivePath);
@@ -1612,7 +1637,7 @@ export class WikiService {
       const uploadedAt = new Date().toISOString();
       const updateResult = this.database.orm.update(flows).set({
         originalFileName,
-        sizeBytes: historical.buffer.byteLength,
+        sizeBytes: historical.sizeBytes,
         fileNamesJson: JSON.stringify(extraction.fileNames),
         extractionStatus: "ready",
         extractedBytes: extraction.extractedBytes,
@@ -1720,12 +1745,12 @@ export class WikiService {
     }
   }
 
-  private async extractFlowFiles(flowId: string, buffer: Buffer, inspection: ZipArchiveInspection): Promise<FlowExtraction> {
+  private async extractFlowFiles(flowId: string, archivePath: string, inspection: ZipArchiveInspection): Promise<FlowExtraction> {
     const targetDirectory = this.extractedDirectory(flowId);
     const tempDirectory = path.join(this.storageDirectory(), `.${flowId}.${randomUUID()}.extracting`);
 
     try {
-      const extraction = await this.extractFlowFilesToDirectory(buffer, tempDirectory, inspection);
+      const extraction = await this.extractFlowFilesToDirectory(archivePath, tempDirectory, inspection);
       await this.replaceExtractedDirectory(tempDirectory, targetDirectory);
       return {
         fileNames: extraction.fileNames,
@@ -1740,14 +1765,14 @@ export class WikiService {
   }
 
   private async extractFlowFilesToDirectory(
-    buffer: Buffer,
+    archivePath: string,
     destinationDirectory: string,
     inspection: ZipArchiveInspection,
   ): Promise<FlowExtraction> {
     await rm(destinationDirectory, { recursive: true, force: true });
 
     try {
-      const extraction = await this.zipService.extract(buffer, destinationDirectory, inspection);
+      const extraction = await this.zipService.extract(archivePath, destinationDirectory, inspection);
       return {
         fileNames: extraction.fileNames,
         extractedBytes: extraction.extractedBytes,
@@ -1769,7 +1794,8 @@ export class WikiService {
     if (!isSupportedArchifyUploadName(input.file.originalname)) {
       throw new BadRequestException("File Archify phải được tải lên dưới dạng .archify.");
     }
-    if (!input.file.buffer || input.file.buffer.byteLength > MAX_WIKI_UPLOAD_BYTES) {
+    const uploadPath = stagedUploadPath(input.file);
+    if (!uploadPath || input.file.size > MAX_WIKI_UPLOAD_BYTES) {
       throw new BadRequestException("Tệp .archify không được vượt quá 512 MB.");
     }
     if (categoryId) {
@@ -1800,7 +1826,7 @@ export class WikiService {
 
     const releaseExpensiveOperation = this.expensiveOperationGate.enter();
     try {
-      this.zipService.inspect(input.file.buffer);
+      const inspection = await this.zipService.inspect(uploadPath);
       const id = randomUUID();
       const storageKey = `${id}${ARCHIFY_FILE_EXTENSION}`;
       const filePath = this.storagePath(storageKey);
@@ -1810,18 +1836,17 @@ export class WikiService {
       let createdVersion: { id: string } | null = null;
       let searchIndexed = false;
       try {
-        await writeFile(filePath, input.file.buffer, { flag: "wx" });
+        await moveFileExclusive(uploadPath, filePath);
         archiveWritten = true;
-        const writtenArchive = await readFile(filePath);
-        const inspection = this.zipService.inspect(writtenArchive);
-        const extraction = await this.extractFlowFiles(id, writtenArchive, inspection);
+        const archiveSize = (await stat(filePath)).size;
+        const extraction = await this.extractFlowFiles(id, filePath, inspection);
         const flow: FlowRecord = {
           id,
           title,
           categoryId,
           originalFileName,
           storageKey,
-          sizeBytes: writtenArchive.byteLength,
+          sizeBytes: archiveSize,
           fileNames: extraction.fileNames,
           extractionStatus: "ready",
           extractedBytes: extraction.extractedBytes,
@@ -1886,16 +1911,20 @@ export class WikiService {
     }
   }
 
-  inspectFlow(file: Express.Multer.File) {
+  async inspectFlow(file: Express.Multer.File) {
     const originalFileName = safeArchifyFileName(file.originalname);
     if (!originalFileName) {
       throw new BadRequestException("File Archify phải được tải lên dưới dạng .archify.");
     }
+    const uploadPath = stagedUploadPath(file);
+    if (!uploadPath) {
+      throw new BadRequestException("Vui lòng chọn một tệp .archify để kiểm tra.");
+    }
 
     const releaseExpensiveOperation = this.expensiveOperationGate.enter();
     try {
-      const inspection = this.zipService.inspect(file.buffer);
-      const preview = this.zipService.preview(file.buffer, inspection);
+      const inspection = await this.zipService.inspect(uploadPath);
+      const preview = await this.zipService.preview(uploadPath, inspection);
       return {
         originalFileName,
         sizeBytes: file.size,
@@ -1928,6 +1957,10 @@ export class WikiService {
     const originalFileName = safeArchifyFileName(input.file.originalname);
     if (!originalFileName) {
       throw new BadRequestException("File Archify phải được tải lên dưới dạng .archify.");
+    }
+    const uploadPath = stagedUploadPath(input.file);
+    if (!uploadPath) {
+      throw new BadRequestException("Vui lòng chọn File .archify mới cho File Archify.");
     }
 
     const releaseExpensiveOperation = this.expensiveOperationGate.enter();
@@ -1962,14 +1995,13 @@ export class WikiService {
           throw new ConflictException("File Archify đã có archive .archify tạm thời. Vui lòng thử lại sau.");
         }
       }
-      this.zipService.inspect(input.file.buffer);
+      const inspection = await this.zipService.inspect(uploadPath);
       previousVersion = await this.versionService.recordFlowVersion(user, row);
       await mkdir(storageDirectory, { recursive: true });
-      await writeFile(stagedArchivePath, input.file.buffer, { flag: "wx" });
-      const writtenArchive = await readFile(stagedArchivePath);
-      const inspection = this.zipService.inspect(writtenArchive);
+      await moveFileExclusive(uploadPath, stagedArchivePath);
+      const archiveSize = (await stat(stagedArchivePath)).size;
       const extraction = await this.extractFlowFilesToDirectory(
-        writtenArchive,
+        stagedArchivePath,
         stagedExtractedDirectory,
         inspection,
       );
@@ -1996,7 +2028,7 @@ export class WikiService {
         const updateResult = tx.update(flows).set({
           originalFileName,
           storageKey: nextStorageKey,
-          sizeBytes: writtenArchive.byteLength,
+          sizeBytes: archiveSize,
           fileNamesJson: JSON.stringify(extraction.fileNames),
           extractionStatus: "ready",
           extractedBytes: extraction.extractedBytes,
@@ -2025,7 +2057,7 @@ export class WikiService {
         action: "flow.replaced",
         entityKind: "flow",
         entityId: row.id,
-        metadata: { sizeBytes: writtenArchive.byteLength, fileCount: extraction.fileNames.length },
+        metadata: { sizeBytes: archiveSize, fileCount: extraction.fileNames.length },
       });
       await rm(revisionExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
       this.invalidateWorkspaceCache();
@@ -2484,9 +2516,9 @@ export class WikiService {
 
     try {
       try {
-        const archive = await readFile(this.storagePath(row.storageKey));
-        const inspection = this.zipService.inspect(archive);
-        const extraction = await this.extractFlowFiles(row.id, archive, inspection);
+        const archivePath = this.storagePath(row.storageKey);
+        const inspection = await this.zipService.inspect(archivePath);
+        const extraction = await this.extractFlowFiles(row.id, archivePath, inspection);
         this.database.orm.update(flows).set({
           fileNamesJson: JSON.stringify(extraction.fileNames),
           extractionStatus: "ready",
@@ -2530,11 +2562,15 @@ export class WikiService {
       throw new NotFoundException("Không tìm thấy File Archify.");
     }
     const flow = mapFlow(row);
-    return {
-      flow,
-      filePath: this.storagePath(flow.storageKey),
-      archive: await readFile(this.storagePath(flow.storageKey)),
-    };
+    const filePath = this.storagePath(flow.storageKey);
+    try {
+      return { flow, filePath, sizeBytes: (await stat(filePath)).size };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        throw new NotFoundException("Không tìm thấy archive của File Archify.");
+      }
+      throw error;
+    }
   }
 
   async getFlowEntrypoint(flowId: string, options: { showZoomControls?: boolean } = {}) {

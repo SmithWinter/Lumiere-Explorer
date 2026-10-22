@@ -10,6 +10,7 @@ import { FileLoggerService } from "./common/file-logger.service";
 import { assertProductionDevOtpDisabled, parseTrustedProxyHops } from "./common/proxy-settings";
 import { RequestLogInterceptor } from "./common/request-log.interceptor";
 import { RequestLogExceptionFilter } from "./common/request-log-exception.filter";
+import { clearStagedUploads } from "./common/staged-upload";
 
 function validationErrorMessage(errors: ValidationError[]) {
   const firstError = errors.find((error) => Object.keys(error.constraints ?? {}).length > 0);
@@ -62,6 +63,7 @@ async function bootstrap() {
     exceptionFactory: (errors) => new BadRequestException(validationErrorMessage(errors)),
   }));
   app.enableShutdownHooks();
+  await clearStagedUploads();
   const port = Number(process.env.WIKIEXPLORER_BACKEND_PORT ?? 4000);
   await app.listen(port);
   fileLogger.logEvent("backend_started", { port }, "Bootstrap");

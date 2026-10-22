@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { deflateRawSync } from "node:zlib";
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 
 import { ZipService } from "./zip.service";
 
@@ -111,34 +114,94 @@ function validArchifyZip() {
   ]);
 }
 
-test("previews a valid Archify package without persisting it", () => {
+let workDirectory = "";
+let archiveCounter = 0;
+
+before(async () => {
+  workDirectory = await mkdtemp(path.join(os.tmpdir(), "lumiere-zip-service-"));
+});
+
+after(async () => {
+  await rm(workDirectory, { recursive: true, force: true });
+});
+
+async function writeArchive(archive: Buffer) {
+  archiveCounter += 1;
+  const archivePath = path.join(workDirectory, `archive-${archiveCounter}.archify`);
+  await writeFile(archivePath, archive);
+  return archivePath;
+}
+
+test("previews a valid Archify package without persisting it", async () => {
   const service = new ZipService();
-  const preview = service.preview(validArchifyZip());
+  const archivePath = await writeArchive(validArchifyZip());
+  const preview = await service.preview(archivePath);
 
   assert.equal(preview.archify.title, "Luồng thanh toán");
   assert.equal(preview.archify.schemaVersion, 2);
   assert.equal(preview.entrypointFile, "index.html");
   assert.deepEqual(preview.fileNames, ["candidate.json", "index.html"]);
+  assert.match(preview.previewHtml, /archify-reader-contract/);
+  assert.deepEqual((await readdir(workDirectory)).filter((entry) => !entry.endsWith(".archify")), []);
 });
 
-test("rejects a generic ZIP as a non-Archify package", () => {
+test("extracts entries to disk through the streaming inflater", async () => {
+  const service = new ZipService();
+  const notes = Buffer.from("x".repeat(256 * 1024));
+  const candidate = {
+    schema_version: 2,
+    diagram_type: "workflow",
+    meta: { title: "Luồng thanh toán", output: "index.html" },
+    lanes: [], phases: [], groups: [], mainPath: [], nodes: [], edges: [], cards: [],
+  };
+  const html = '<!doctype html><html><head><meta name="generator" content="archify 2"><meta name="archify-reader-contract" content="v1"></head><body></body></html>';
+  const archivePath = await writeArchive(buildZip([
+    { name: "candidate.json", payload: Buffer.from(JSON.stringify(candidate)), compressionMethod: 8 },
+    { name: "index.html", payload: Buffer.from(html), compressionMethod: 8 },
+    { name: "assets/notes.txt", payload: notes, compressionMethod: 8 },
+  ]));
+  const destination = path.join(workDirectory, "extracted");
+
+  const extraction = await service.extract(archivePath, destination);
+
+  assert.equal(extraction.entrypointFile, "index.html");
+  assert.equal(extraction.extractedBytes, Buffer.byteLength(JSON.stringify(candidate)) + Buffer.byteLength(html) + notes.length);
+  assert.deepEqual(await readFile(path.join(destination, "assets", "notes.txt")), notes);
+  assert.equal(await readFile(path.join(destination, "index.html"), "utf8"), html);
+});
+
+test("rejects entries whose payload does not match the manifest checksum or size", async () => {
+  const service = new ZipService();
+  const corrupted = validArchifyZip();
+  const htmlOffset = corrupted.indexOf(Buffer.from("<body>"));
+  corrupted[htmlOffset + 1] ^= 0xff;
+  await assert.rejects(service.preview(await writeArchive(corrupted)), /Checksum của tệp trong ZIP không khớp/);
+
+  const understated = buildZip([{ name: "candidate.json", payload: Buffer.from("{}".repeat(64)), declaredUncompressedSize: 4 }]);
+  await assert.rejects(
+    service.extract(await writeArchive(understated), path.join(workDirectory, "understated")),
+    /Kích thước tệp sau khi giải nén không khớp manifest ZIP/,
+  );
+});
+
+test("rejects a generic ZIP as a non-Archify package", async () => {
   const service = new ZipService();
   const archive = buildZip([{ name: "readme.txt", payload: Buffer.from("not an Archify flow") }]);
 
-  assert.throws(() => service.preview(archive), /ZIP không đúng định dạng Archify/);
+  await assert.rejects(service.preview(await writeArchive(archive)), /ZIP không đúng định dạng Archify/);
 });
 
-test("rejects malformed and unsafe ZIP entries", () => {
+test("rejects malformed and unsafe ZIP entries", async () => {
   const service = new ZipService();
 
-  assert.throws(() => service.inspect(Buffer.from("not a zip")), /ZIP hợp lệ/);
-  assert.throws(
-    () => service.inspect(buildZip([{ name: "../outside.txt", payload: Buffer.from("unsafe") }])),
+  await assert.rejects(service.inspect(await writeArchive(Buffer.from("not a zip"))), /ZIP hợp lệ/);
+  await assert.rejects(
+    service.inspect(await writeArchive(buildZip([{ name: "../outside.txt", payload: Buffer.from("unsafe") }]))),
     /đường dẫn tệp không an toàn/,
   );
 });
 
-test("rejects an archive whose declared extracted size exceeds the safety limit", () => {
+test("rejects an archive whose declared extracted size exceeds the safety limit", async () => {
   const service = new ZipService();
   const archive = buildZip([{
     name: "candidate.json",
@@ -147,5 +210,5 @@ test("rejects an archive whose declared extracted size exceeds the safety limit"
     declaredUncompressedSize: 200 * 1024 * 1024 + 1,
   }]);
 
-  assert.throws(() => service.inspect(archive), /200 MB/);
+  await assert.rejects(service.inspect(await writeArchive(archive)), /200 MB/);
 });

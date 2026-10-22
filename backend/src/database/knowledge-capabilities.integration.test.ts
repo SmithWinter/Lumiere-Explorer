@@ -12,6 +12,15 @@ import { SearchIndexService } from "../wiki/search-index.service";
 import { VersionService } from "../wiki/version.service";
 import { WikiService } from "../wiki/wiki.service";
 import { ZipService } from "../wiki/zip.service";
+import { stagedUploadDirectory } from "../common/staged-upload";
+
+/** Mirrors what the disk-backed multer storage hands to the services. */
+async function stagedUpload(originalname: string, mimetype: string, payload: Buffer) {
+  await mkdir(stagedUploadDirectory(), { recursive: true });
+  const uploadPath = path.join(stagedUploadDirectory(), `upload-${originalname}.part`);
+  await writeFile(uploadPath, payload);
+  return { originalname, mimetype, size: payload.byteLength, path: uploadPath } as Express.Multer.File;
+}
 
 test("whole-workspace backups restore all content and preserve legacy recovery data", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lumiere-knowledge-backup-"));
@@ -140,35 +149,24 @@ test("image documents upload with signature validation and survive backup restor
       new AuditService(database),
     );
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02]);
-    const created = await service.uploadDocument(user, { title: "Photo", overwrite: false }, {
-      originalname: "photo.png",
-      mimetype: "text/plain",
-      size: png.byteLength,
-      buffer: png,
-    } as Express.Multer.File);
+    const photoUpload = await stagedUpload("photo.png", "text/plain", png);
+    const created = await service.uploadDocument(user, { title: "Photo", overwrite: false }, photoUpload);
 
     assert.equal(created.documentType, "image");
     assert.equal(created.mimeType, "image/png");
     assert.equal(created.storageKey.endsWith(".png"), true);
-    assert.deepEqual((await service.getDocumentFile(created.id)).buffer, png);
+    const stored = await service.getDocumentFile(created.id);
+    assert.deepEqual(await readFile(stored.filePath), png);
+    assert.equal(stored.sizeBytes, png.byteLength);
+    await assert.rejects(stat(photoUpload.path), { code: "ENOENT" });
     assert.equal(searchIndex.search({ q: "photo.png", page: 1, limit: 20 }).total, 1);
 
     await assert.rejects(
-      service.uploadDocument(user, { title: "SVG", overwrite: false }, {
-        originalname: "vector.svg",
-        mimetype: "image/svg+xml",
-        size: 11,
-        buffer: Buffer.from("<svg></svg>"),
-      } as Express.Multer.File),
+      service.uploadDocument(user, { title: "SVG", overwrite: false }, await stagedUpload("vector.svg", "image/svg+xml", Buffer.from("<svg></svg>"))),
       /Chỉ hỗ trợ tệp/,
     );
     await assert.rejects(
-      service.uploadDocument(user, { title: "Wrong bytes", overwrite: false }, {
-        originalname: "wrong.png",
-        mimetype: "image/png",
-        size: 3,
-        buffer: Buffer.from([0xff, 0xd8, 0xff]),
-      } as Express.Multer.File),
+      service.uploadDocument(user, { title: "Wrong bytes", overwrite: false }, await stagedUpload("wrong.png", "image/png", Buffer.from([0xff, 0xd8, 0xff]))),
       /chữ ký hợp lệ/,
     );
 
@@ -177,7 +175,7 @@ test("image documents upload with signature validation and survive backup restor
     const preview = await backupService.inspectBackup(artifact.path, undefined, user.id);
     assert.equal(preview.counts.documents, 1);
     await backupService.restoreWorkspace({ previewToken: preview.previewToken, ownerId: user.id });
-    assert.deepEqual((await service.getDocumentFile(created.id)).buffer, png);
+    assert.deepEqual(await readFile((await service.getDocumentFile(created.id)).filePath), png);
     assert.equal(database.getWorkspaceBackupSnapshot().documents[0]?.documentType, "image");
   } finally {
     if (artifact && backupService) {

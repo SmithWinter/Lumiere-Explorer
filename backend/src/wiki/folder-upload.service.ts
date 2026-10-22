@@ -289,7 +289,7 @@ export class FolderUploadService {
       item.status = "validating";
       const categoryId = this.wikiService.ensureCategoryPath(user, job.targetCategoryId, item.categoryPath);
       if (item.fileKind === "archify") {
-        this.wikiService.inspectFlow(file);
+        await this.wikiService.inspectFlow(file);
         const flow = await this.wikiService.createFlow(user, {
           title: folderFlowTitle(item.relativePath),
           categoryId,

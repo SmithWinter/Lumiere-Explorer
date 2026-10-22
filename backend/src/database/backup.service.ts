@@ -845,8 +845,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       if (!archiveStats?.isFile() || archiveStats.size !== flow.sizeBytes) {
           throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Bản sao lưu thiếu archive của File Archify ${flow.title}.`);
       }
-      const archive = await readFile(archivePath);
-      const inspection = this.zipService.inspect(archive);
+      const inspection = await this.zipService.inspect(archivePath);
       if (JSON.stringify(inspection.fileNames) !== JSON.stringify(flow.fileNames)) {
           throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Metadata archive của File Archify ${flow.title} không khớp.`);
       }

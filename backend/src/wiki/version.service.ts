@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
 import type { AuthUser, DocumentType } from "../common/types";
@@ -156,7 +156,15 @@ export class VersionService {
     if (!row) {
       throw new NotFoundException("Không tìm thấy phiên bản nội dung.");
     }
-    return { version: mapVersion(row), buffer: await readFile(this.payloadPath(row)) };
+    const payloadPath = this.payloadPath(row);
+    try {
+      return { version: mapVersion(row), path: payloadPath, sizeBytes: (await stat(payloadPath)).size };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        throw new NotFoundException("Không tìm thấy nội dung phiên bản.");
+      }
+      throw error;
+    }
   }
 
   async discard(versionId: string) {

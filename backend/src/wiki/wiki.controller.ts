@@ -16,7 +16,7 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { diskStorage, memoryStorage } from "multer";
+import { diskStorage } from "multer";
 import { createReadStream } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -31,6 +31,7 @@ import type { AuthUser } from "../common/types";
 import { MAX_BACKUP_UPLOAD_BYTES, BackupService } from "../database/backup.service";
 import { formatWorkspaceBackupContentDisposition } from "../database/backup-file-name";
 import { wikiDataDirectory } from "../common/storage-path";
+import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../common/staged-upload";
 import { CreateCategoryDto } from "./dto/create-category.dto";
 import { CreateFlowDto } from "./dto/create-flow.dto";
 import { ExportBackupDto } from "./dto/export-backup.dto";
@@ -262,9 +263,9 @@ export class WikiController {
   @Post("documents")
   @UseGuards(AuthGuard, AdminGuard)
   @UseInterceptors(FileInterceptor("file", {
-    storage: memoryStorage(),
+    storage: stagedUploadStorage,
     limits: { fileSize: MAX_WIKI_UPLOAD_BYTES },
-  }))
+  }), StagedUploadCleanupInterceptor)
   async uploadDocument(
     @CurrentUser() user: AuthUser,
     @Body() body: UploadDocumentDto,
@@ -297,10 +298,10 @@ export class WikiController {
   async viewDocument(@Param("id") id: string, @Res({ passthrough: true }) response: Response) {
     const result = await this.wikiService.getDocumentFile(id);
     response.setHeader("Content-Type", result.document.mimeType);
-    response.setHeader("Content-Length", String(result.buffer.byteLength));
+    response.setHeader("Content-Length", String(result.sizeBytes));
     response.setHeader("Content-Disposition", "inline");
     response.setHeader("Cache-Control", "private, no-store");
-    return new StreamableFile(result.buffer);
+    return new StreamableFile(createReadStream(result.filePath));
   }
 
   @Get("documents/:id/download")
@@ -308,18 +309,18 @@ export class WikiController {
     const result = await this.wikiService.getDocumentFile(id);
     const fileName = result.document.originalFileName.replace(/["\\\r\n]/g, "_");
     response.setHeader("Content-Type", result.document.mimeType);
-    response.setHeader("Content-Length", String(result.buffer.byteLength));
+    response.setHeader("Content-Length", String(result.sizeBytes));
     response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
     response.setHeader("Cache-Control", "private, no-store");
-    return new StreamableFile(result.buffer);
+    return new StreamableFile(createReadStream(result.filePath));
   }
 
   @Post("flows")
   @UseGuards(AuthGuard, AdminGuard)
   @UseInterceptors(FileInterceptor("file", {
-    storage: memoryStorage(),
+    storage: stagedUploadStorage,
     limits: { fileSize: MAX_WIKI_UPLOAD_BYTES },
-  }))
+  }), StagedUploadCleanupInterceptor)
   async createFlow(
     @CurrentUser() user: AuthUser,
     @Body() body: CreateFlowDto,
@@ -334,22 +335,22 @@ export class WikiController {
   @Post("flows/inspect")
   @UseGuards(AuthGuard, AdminGuard)
   @UseInterceptors(FileInterceptor("file", {
-    storage: memoryStorage(),
+    storage: stagedUploadStorage,
     limits: { fileSize: MAX_WIKI_UPLOAD_BYTES },
-  }))
-  inspectFlow(@UploadedFile() file: Express.Multer.File | undefined) {
+  }), StagedUploadCleanupInterceptor)
+  async inspectFlow(@UploadedFile() file: Express.Multer.File | undefined) {
     if (!file) {
       throw new BadRequestException("Vui lòng chọn một tệp .archify để kiểm tra.");
     }
-    return { inspection: this.wikiService.inspectFlow(file) };
+    return { inspection: await this.wikiService.inspectFlow(file) };
   }
 
   @Put("flows/:id")
   @UseGuards(AuthGuard, AdminGuard)
   @UseInterceptors(FileInterceptor("file", {
-    storage: memoryStorage(),
+    storage: stagedUploadStorage,
     limits: { fileSize: MAX_WIKI_UPLOAD_BYTES },
-  }))
+  }), StagedUploadCleanupInterceptor)
   async updateFlow(
     @CurrentUser() user: AuthUser,
     @Param("id") id: string,
@@ -389,10 +390,10 @@ export class WikiController {
     const result = await this.wikiService.getFlowArchive(id);
     const fileName = result.flow.originalFileName.replace(/["\\\r\n]/g, "_");
     response.setHeader("Content-Type", "application/zip");
-    response.setHeader("Content-Length", String(result.archive.byteLength));
+    response.setHeader("Content-Length", String(result.sizeBytes));
     response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
     response.setHeader("Cache-Control", "private, no-store");
-    return new StreamableFile(result.archive);
+    return new StreamableFile(createReadStream(result.filePath));
   }
 
   @Get("flows/:id/view")
