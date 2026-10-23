@@ -1,0 +1,297 @@
+/* Independent macOS-style windows. Finder, Settings, Reader and the TOTP tool
+   stay mounted together so each app can be focused, minimized or zoomed without
+   replacing another app's state. */
+.mac-desktop-canvas > .mac-finder-window,
+.mac-desktop-canvas > .mac-settings-window,
+.mac-desktop-canvas > .mac-reader-window,
+.mac-desktop-canvas > .mac-totp-window {
+  position: absolute;
+  flex: none;
+  order: initial;
+  margin: 0;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    filter 220ms ease,
+    visibility 0s linear;
+}
+
+.mac-desktop-canvas > .mac-finder-window {
+  top: 22px;
+  right: clamp(14px, 3vw, 42px);
+  bottom: var(--mac-dock-clearance);
+  left: clamp(14px, 3vw, 42px);
+  width: auto;
+  height: auto;
+}
+
+.mac-desktop-canvas > .mac-settings-window {
+  top: 50%;
+  left: 50%;
+  width: min(1080px, calc(100% - clamp(48px, 12vw, 192px)));
+  height: min(720px, calc(100% - clamp(112px, 16vh, 176px)));
+  max-width: none;
+  max-height: none;
+  transform: translate(-50%, -50%);
+}
+
+.mac-desktop-canvas > .mac-reader-window {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    filter 220ms ease,
+    visibility 0s linear;
+}
+
+.mac-desktop-canvas > .mac-finder-window.is-maximized,
+.mac-desktop-canvas > .mac-settings-window.is-maximized,
+.mac-desktop-canvas > .mac-reader-window.is-maximized,
+.mac-desktop-canvas > .mac-totp-window.is-maximized {
+  top: 0;
+  right: 0;
+  bottom: var(--mac-dock-clearance);
+  left: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  transform: none;
+}
+
+.mac-desktop-canvas > .mac-finder-window.is-minimized,
+.mac-desktop-canvas > .mac-settings-window.is-minimized,
+.mac-desktop-canvas > .mac-reader-window.is-minimized,
+.mac-desktop-canvas > .mac-totp-window.is-minimized {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  filter: blur(4px) saturate(0.84);
+  transition-delay: 0s, 0s, 0s, 220ms;
+}
+
+.mac-desktop-canvas > .mac-finder-window.is-minimized {
+  transform: translateY(56vh) scale(0.18);
+}
+
+.mac-desktop-canvas > .mac-settings-window.is-minimized,
+.mac-desktop-canvas > .mac-reader-window.is-minimized,
+.mac-desktop-canvas > .mac-totp-window.is-minimized {
+  transform: translate(-50%, calc(-50% + 34vh)) scale(0.18);
+}
+
+.mac-desktop-canvas > .mac-finder-window:not(.is-minimized),
+.mac-desktop-canvas > .mac-settings-window:not(.is-minimized),
+.mac-desktop-canvas > .mac-reader-window:not(.is-minimized),
+.mac-desktop-canvas > .mac-totp-window:not(.is-minimized) {
+  visibility: visible;
+}
+
+.mac-desktop-canvas > .mac-totp-window {
+  top: 50%;
+  left: 50%;
+  width: min(560px, calc(100% - clamp(24px, 8vw, 96px)));
+  height: auto;
+  min-height: 340px;
+  max-height: calc(100% - var(--mac-dock-clearance) - 40px);
+  transform: translate(-50%, -50%);
+}
+
+.mac-finder-window.is-reader-background {
+  pointer-events: auto;
+}
+
+.mac-finder-traffic-lights {
+  gap: 6px;
+}
+
+.mac-finder-traffic-lights button {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  overflow: hidden;
+  transition: filter 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.mac-finder-traffic-lights button::before {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(46, 28, 34, 0.82);
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0;
+  transform: scale(0.84);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.mac-finder-traffic-lights button:hover,
+.mac-finder-traffic-lights button:focus-visible {
+  filter: brightness(1.08) saturate(1.08);
+  outline: none;
+  transform: scale(1.08);
+}
+
+.mac-finder-traffic-lights button:hover::before,
+.mac-finder-traffic-lights button:focus-visible::before {
+  opacity: 0.86;
+  transform: scale(1);
+}
+
+.mac-finder-traffic-lights .is-close::before {
+  content: "×";
+  font-size: 12px;
+}
+
+.mac-finder-traffic-lights .is-minimize {
+  background: #febc2e;
+}
+
+.mac-finder-traffic-lights .is-minimize::before {
+  content: "−";
+  color: rgba(66, 47, 16, 0.82);
+  font-size: 11px;
+}
+
+.mac-finder-traffic-lights .is-zoom {
+  background: #28c840;
+}
+
+.mac-finder-traffic-lights .is-zoom::before {
+  content: "↗";
+  color: rgba(20, 67, 29, 0.82);
+  font-size: 10px;
+}
+
+.mac-finder-traffic-lights .is-minimize:focus-visible {
+  box-shadow: 0 0 0 3px rgba(254, 188, 46, 0.24), 0 1px 0 rgba(255, 255, 255, 0.36) inset;
+}
+
+.mac-finder-traffic-lights .is-zoom:focus-visible {
+  box-shadow: 0 0 0 3px rgba(40, 200, 64, 0.24), 0 1px 0 rgba(255, 255, 255, 0.36) inset;
+}
+
+.mac-settings-window.is-scale-opening {
+  animation-name: mac-settings-window-scale-open;
+}
+
+.mac-settings-window.is-scale-closing {
+  animation-name: mac-settings-window-scale-close;
+}
+
+@keyframes mac-settings-window-scale-open {
+  0% {
+    opacity: 0;
+    filter: blur(7px) saturate(1.08);
+    transform: translate(-50%, -50%) scale(0.86);
+  }
+
+  62% {
+    opacity: 0.9;
+    filter: blur(0.5px) saturate(1.04);
+    transform: translate(-50%, -50%) scale(1.012);
+  }
+
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes mac-settings-window-scale-close {
+  0% {
+    opacity: 1;
+    filter: none;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  58% {
+    opacity: 0.74;
+    filter: blur(1.2px) saturate(1.06);
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+
+  100% {
+    opacity: 0;
+    filter: blur(7px) saturate(1.08);
+    transform: translate(-50%, -50%) scale(0.86);
+  }
+}
+
+@media (max-width: 900px) {
+  .mac-desktop-canvas > .mac-finder-window {
+    top: 14px;
+    right: 14px;
+    bottom: var(--mac-dock-clearance);
+    left: 14px;
+  }
+
+  .mac-desktop-canvas > .mac-settings-window,
+  .mac-desktop-canvas > .mac-reader-window,
+  .mac-desktop-canvas > .mac-totp-window {
+    width: calc(100% - 20px);
+    height: calc(100% - 82px);
+  }
+}
+
+@media (max-width: 640px) {
+  .mac-desktop-canvas > .mac-finder-window {
+    top: 10px;
+    right: 9px;
+    bottom: var(--mac-dock-clearance);
+    left: 9px;
+  }
+
+  .mac-desktop-canvas > .mac-settings-window,
+  .mac-desktop-canvas > .mac-reader-window,
+  .mac-desktop-canvas > .mac-totp-window {
+    width: calc(100% - 12px);
+    height: calc(100% - 76px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mac-desktop-canvas > .mac-finder-window,
+  .mac-desktop-canvas > .mac-settings-window,
+  .mac-desktop-canvas > .mac-reader-window,
+  .mac-finder-traffic-lights button {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.document-reader-embedded-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+}
+
+.document-reader-embedded-actions .document-reader-surface-link {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface-soft) 76%, transparent);
+}
+
+@media (max-width: 640px) {
+  .document-reader-embedded-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .document-reader-embedded-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* Finder file cards use the macOS icon-only action treatment. The accessible
+   name and native hover title remain available without repeating the label in
+   the compact card footer. */
+

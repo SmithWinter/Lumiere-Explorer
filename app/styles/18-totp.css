@@ -1,0 +1,256 @@
+/* TOTP One-Time Tool — compact utility window content. */
+.wiki-totp-tool {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px 22px;
+  overflow: auto;
+  color: #f5f5f7;
+}
+
+.wiki-totp-head {
+  display: grid;
+  gap: 8px;
+}
+
+.wiki-totp-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  color: rgba(236, 243, 255, 0.94);
+}
+
+.wiki-totp-title svg {
+  color: rgba(125, 214, 255, 0.9);
+}
+
+.wiki-totp-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: rgba(236, 243, 255, 0.58);
+}
+
+.wiki-totp-form {
+  display: flex;
+  gap: 8px;
+}
+
+.wiki-totp-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(9, 17, 42, 0.42);
+  color: #f4f9ff;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.wiki-totp-form input:focus-visible {
+  border-color: rgba(125, 214, 255, 0.62);
+  box-shadow: 0 0 0 4px rgba(101, 212, 255, 0.12);
+}
+
+.wiki-totp-form input::placeholder {
+  color: rgba(190, 218, 255, 0.4);
+}
+
+.wiki-totp-submit,
+.wiki-totp-copy {
+  display: inline-flex;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px;
+  border: 1px solid rgba(156, 211, 255, 0.42);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(74, 151, 255, 0.6), rgba(60, 112, 222, 0.42));
+  color: #f4f9ff;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform 160ms ease, filter 160ms ease, opacity 160ms ease;
+}
+
+.wiki-totp-submit:hover:not(:disabled),
+.wiki-totp-submit:focus-visible,
+.wiki-totp-copy:hover,
+.wiki-totp-copy:focus-visible {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.wiki-totp-submit:disabled,
+.wiki-totp-copy:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.wiki-totp-display {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: rgba(9, 17, 42, 0.34);
+}
+
+.wiki-totp-meta {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wiki-totp-issuer {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(236, 243, 255, 0.9);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-totp-spec {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(190, 218, 255, 0.5);
+}
+
+.wiki-totp-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wiki-totp-code {
+  font-family: var(--mono);
+  font-size: clamp(26px, 6vw, 36px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f4f9ff;
+  text-shadow: 0 2px 12px rgba(74, 151, 255, 0.3);
+}
+
+.wiki-totp-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: rgba(190, 218, 255, 0.72);
+}
+
+.wiki-totp-timer > svg {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.wiki-totp-timer-bar {
+  display: block;
+  width: 64px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.wiki-totp-timer-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(125, 214, 255, 0.9), rgba(74, 151, 255, 0.9));
+  transition: width 480ms linear;
+}
+
+.wiki-totp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.wiki-totp-copied {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(134, 239, 172, 0.92);
+}
+
+.wiki-totp-reset {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(9, 17, 42, 0.3);
+  color: rgba(236, 243, 255, 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 160ms ease, border-color 160ms ease;
+}
+
+.wiki-totp-reset:hover,
+.wiki-totp-reset:focus-visible {
+  border-color: rgba(255, 255, 255, 0.3);
+  filter: brightness(1.15);
+}
+
+.wiki-totp-note {
+  display: flex;
+  margin: 0;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(190, 218, 255, 0.5);
+}
+
+.wiki-totp-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.wiki-totp-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(252, 165, 165, 0.95);
+}
+
+@media (max-width: 520px) {
+  .wiki-totp-code-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .wiki-totp-timer {
+    align-items: flex-start;
+  }
+
+  .wiki-totp-meta {
+    flex-direction: column;
+    gap: 4px;
+  }
+}

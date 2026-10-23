@@ -1,0 +1,429 @@
+/* The profile editor becomes the native-feeling Settings content when opened
+   from the desktop shell. Sidebar icons stay in the leading column. */
+.wiki-profile-page-settings {
+  --settings-font-body: 16px;
+  --settings-font-nav: 16px;
+  --settings-font-caption: 14px;
+  --settings-font-label: 14px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: rgba(28, 29, 32, 0.9);
+  color: #f5f5f7;
+  font-family: var(--font-sans), "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: var(--settings-font-body);
+  line-height: 1.45;
+}
+
+.wiki-profile-page-settings .wiki-profile-workspace {
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 0;
+  height: 100%;
+  min-height: 0;
+  margin-top: 0;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px 10px 12px;
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 0;
+  background: rgba(38, 39, 43, 0.92);
+  box-shadow: none;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-account {
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 56px;
+  flex: 0 0 auto;
+  padding: 8px;
+  border-color: rgba(255, 255, 255, 0.1);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-account strong {
+  color: inherit;
+  font-size: var(--settings-font-nav);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-nav {
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-label {
+  margin-top: 10px;
+  color: rgba(245, 245, 247, 0.52);
+  font-family: var(--font-sans), "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: var(--settings-font-label);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link {
+  grid-template-columns: 28px minmax(0, 1fr);
+  min-height: 42px;
+  gap: 8px;
+  padding: 5px 7px;
+  border-color: transparent;
+  border-radius: 9px;
+  color: rgba(245, 245, 247, 0.82);
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link:hover,
+.wiki-profile-page-settings .wiki-profile-sidebar-link:focus-visible,
+.wiki-profile-page-settings .wiki-profile-sidebar-link.is-active {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link.is-active {
+  background: #0a84ff;
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.22);
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link-icon {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(210, 214, 222, 0.94), rgba(107, 114, 128, 0.92));
+  color: #f8fbff;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.34) inset, 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link:nth-of-type(1) .wiki-profile-sidebar-link-icon {
+  background: linear-gradient(145deg, #bf8bff, #6b35b8);
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link:nth-of-type(2) .wiki-profile-sidebar-link-icon {
+  background: linear-gradient(145deg, #67d9ca, #148b8d);
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link:nth-of-type(3) .wiki-profile-sidebar-link-icon {
+  background: linear-gradient(145deg, #ffc36c, #b75d2a);
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link.is-active .wiki-profile-sidebar-link-icon {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: transparent;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link-copy {
+  gap: 0;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link-copy strong {
+  font-size: var(--settings-font-nav);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-link-copy small {
+  display: none;
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-footer {
+  margin-top: auto;
+  gap: 8px;
+  padding: 10px 3px 0;
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.wiki-profile-page-settings .wiki-profile-sidebar-footer > small {
+  font-size: var(--settings-font-caption);
+  font-weight: 450;
+  line-height: 1.35;
+}
+
+.wiki-profile-page-settings .wiki-profile-content {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 24px clamp(20px, 3vw, 42px) 28px;
+  background: rgba(29, 30, 33, 0.82);
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
+.wiki-profile-page-settings .wiki-profile-content-panel,
+.wiki-profile-page-settings .wiki-profile-card {
+  border-color: rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(48, 49, 53, 0.76);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.18);
+}
+
+.wiki-profile-page-settings .wiki-profile-card-heading h2,
+.wiki-profile-page-settings .wiki-profile-avatar-editor strong,
+.wiki-profile-page-settings .wiki-profile-card-heading,
+.wiki-profile-page-settings .wiki-field > span,
+.wiki-profile-page-settings .wiki-profile-sidebar-account strong {
+  color: #f5f5f7;
+}
+
+.wiki-profile-page-settings .wiki-profile-card-heading h2 {
+  font-size: clamp(var(--font-size-h2), 3vw, 38px);
+  line-height: 1.1;
+}
+
+.wiki-profile-page-settings .wiki-profile-footer,
+.wiki-profile-page-settings .wiki-profile-sidebar-footer > small,
+.wiki-profile-page-settings .wiki-profile-content-description,
+.wiki-profile-page-settings .wiki-profile-avatar-editor p,
+.wiki-profile-page-settings .wiki-profile-avatar-editor small {
+  color: rgba(245, 245, 247, 0.58);
+}
+
+.wiki-profile-page-settings .wiki-profile-content-description {
+  font-size: var(--settings-font-body);
+  line-height: 1.5;
+}
+
+.wiki-profile-page-settings .wiki-profile-hero,
+.wiki-profile-page-settings > .wiki-profile-footer {
+  display: none;
+}
+
+.wiki-profile-page-settings .wiki-profile-avatar-editor,
+.wiki-profile-page-settings .wiki-field input,
+.wiki-profile-page-settings .wiki-profile-locked-field input:disabled {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f5f5f7;
+}
+
+.wiki-profile-page-settings .wiki-profile-avatar-editor strong {
+  font-size: var(--settings-font-body);
+}
+
+.wiki-profile-page-settings .wiki-profile-avatar-editor p,
+.wiki-profile-page-settings .wiki-profile-avatar-editor small {
+  font-size: var(--settings-font-caption);
+  line-height: 1.45;
+}
+
+.wiki-profile-page-settings .wiki-field {
+  gap: 8px;
+  font-size: var(--settings-font-body);
+}
+
+.wiki-profile-page-settings .wiki-profile-form {
+  gap: 16px;
+}
+
+.wiki-profile-page-settings .wiki-field input {
+  font-size: var(--settings-font-body);
+  line-height: 1.35;
+}
+
+.wiki-profile-page-settings .wiki-primary-button,
+.wiki-profile-page-settings .wiki-secondary-button,
+.wiki-profile-page-settings .wiki-ghost-button {
+  min-height: 44px;
+  font-size: var(--settings-font-body);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.wiki-profile-page-settings .wiki-profile-admin-content .wiki-profile-card-heading {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+.wiki-profile-content-panel {
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-soft) 96%, var(--accent) 4%), var(--surface-soft));
+  box-shadow: 0 22px 60px color-mix(in srgb, #000 14%, transparent);
+}
+
+.wiki-profile-admin-content {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  padding: 2px 0 0;
+}
+
+.wiki-profile-admin-content .wiki-profile-card-heading {
+  align-items: start;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wiki-profile-content-description {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.wiki-profile-admin-content .wiki-profile-admin-panel {
+  padding-top: 0;
+}
+
+.wiki-profile-page-settings .wiki-profile-admin-content {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 0;
+}
+
+.wiki-profile-page-settings .wiki-profile-admin-content .wiki-profile-admin-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-audit-log-modal,
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-admin-workspace-backup-modal {
+  display: flex;
+  min-height: 100%;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-audit-log-modal > .wiki-audit-terminal,
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-admin-workspace-backup-modal > .wiki-audit-terminal {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+.wiki-profile-content-panel.wiki-profile-admin-empty {
+  min-height: 260px;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .wiki-profile-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-profile-sidebar {
+    position: static;
+  }
+
+  .wiki-profile-sidebar-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wiki-profile-sidebar-label {
+    grid-column: 1 / -1;
+  }
+
+  .wiki-profile-sidebar-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .wiki-profile-sidebar-footer .wiki-ghost-button {
+    width: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .wiki-profile-sidebar-nav {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-profile-sidebar-label {
+    grid-column: auto;
+  }
+
+  .wiki-profile-sidebar-footer {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-profile-sidebar-footer .wiki-ghost-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .wiki-profile-trigger-copy strong {
+    max-width: 44vw;
+  }
+
+  .wiki-profile-page {
+    width: min(calc(100% - 28px), 720px);
+  }
+
+  .wiki-profile-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .wiki-audit-terminal-line {
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: 4px 8px;
+  }
+
+  .wiki-audit-terminal-line time,
+  .wiki-audit-terminal-actor,
+  .wiki-audit-terminal-line strong,
+  .wiki-audit-terminal-meta {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 520px) {
+  .wiki-profile-trigger-copy {
+    display: grid;
+    max-width: min(42vw, 210px);
+  }
+
+  .wiki-profile-page {
+    width: min(calc(100% - 28px), 720px);
+    padding-top: 28px;
+  }
+
+  .wiki-profile-hero h1 {
+    font-size: clamp(38px, 13vw, 58px);
+  }
+
+  .wiki-profile-avatar-editor {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .wiki-profile-field-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-profile-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
