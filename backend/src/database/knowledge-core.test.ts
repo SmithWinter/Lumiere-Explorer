@@ -6,7 +6,7 @@ import { test } from "node:test";
 import Database from "better-sqlite3";
 
 import { DatabaseService } from "./database.service";
-import { SearchIndexService } from "../wiki/search-index.service";
+import { SearchIndexService } from "../wiki/search/search-index.service";
 
 test("knowledge tables and FTS capability are created idempotently", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lumiere-knowledge-schema-"));

@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 
-import { DatabaseService } from "../database/database.service";
-import type { DocumentType } from "../common/types";
+import { DatabaseService } from "../../database/database.service";
+import type { DocumentType } from "../../common/types";
 
 type SearchKind = "category" | "flow" | "document";
 type SearchStatus = "pending" | "ready" | "metadata_only" | "failed";

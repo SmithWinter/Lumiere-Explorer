@@ -5,10 +5,10 @@ import { DatabaseService } from "../database/database.service";
 import type { AuthUser } from "../common/types";
 import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { documents } from "../database/schema";
-import { ZipService } from "./zip.service";
-import { SearchIndexService } from "./search-index.service";
-import { VersionService } from "./version.service";
-import { MAX_MARKDOWN_DOCUMENT_BYTES } from "./upload-limits";
+import { ZipService } from "./zip/zip.service";
+import { SearchIndexService } from "./search/search-index.service";
+import { VersionService } from "./versions/version.service";
+import { MAX_MARKDOWN_DOCUMENT_BYTES } from "./uploads/upload-limits";
 import type { CreateCategoryDto } from "./dto/create-category.dto";
 import type { UpdateCategoryDto } from "./dto/update-category.dto";
 import type { UpdateFlowDetailsDto } from "./dto/update-flow-details.dto";
@@ -17,18 +17,18 @@ import type { CreateMarkdownDocumentDto } from "./dto/create-markdown-document.d
 import type { UpdateDocumentDto } from "./dto/update-document.dto";
 import type { UploadDocumentDto } from "./dto/upload-document.dto";
 
-import type { WikiContext } from "./domain/wiki-context";
-import { WikiStorage } from "./domain/wiki-storage";
-import { WorkspaceSnapshot } from "./domain/workspace-snapshot";
-import { FolderDomain } from "./domain/folder-domain";
-import { FileDomain } from "./domain/file-domain";
-import { TrashDomain } from "./domain/trash-domain";
-import { PasteDomain } from "./domain/paste-domain";
-import { WikiTrashSnapshot } from "./domain/wiki-records";
+import type { WikiContext } from "./shared/wiki-context";
+import { WikiStorage } from "./shared/wiki-storage";
+import { WorkspaceSnapshot } from "./shared/workspace-snapshot";
+import { FolderDomain } from "./folders/folder-domain";
+import { FileDomain } from "./files/file-domain";
+import { TrashDomain } from "./trash/trash-domain";
+import { PasteDomain } from "./paste/paste-domain";
+import { WikiTrashSnapshot } from "./shared/wiki-records";
 
-export { MAX_MARKDOWN_DOCUMENT_BYTES } from "./upload-limits";
-export type { WikiTrashSnapshot } from "./domain/wiki-records";
-export { MAX_DOCUMENT_UPLOAD_BYTES } from "./domain/file-documents";
+export { MAX_MARKDOWN_DOCUMENT_BYTES } from "./uploads/upload-limits";
+export type { WikiTrashSnapshot } from "./shared/wiki-records";
+export { MAX_DOCUMENT_UPLOAD_BYTES } from "./files/documents/document-files";
 
 @Injectable()
 export class WikiService {

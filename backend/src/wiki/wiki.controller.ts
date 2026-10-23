@@ -28,8 +28,8 @@ import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../common/types";
-import { MAX_BACKUP_UPLOAD_BYTES, BackupService } from "../database/backup.service";
-import { formatWorkspaceBackupContentDisposition } from "../database/backup-file-name";
+import { MAX_BACKUP_UPLOAD_BYTES, BackupService } from "../database/backup/backup.service";
+import { formatWorkspaceBackupContentDisposition } from "../database/backup/shared/backup-file-name";
 import { wikiDataDirectory } from "../common/storage-path";
 import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../common/staged-upload";
 import { CreateCategoryDto } from "./dto/create-category.dto";
@@ -44,9 +44,9 @@ import { CreateMarkdownDocumentDto } from "./dto/create-markdown-document.dto";
 import { UploadDocumentDto } from "./dto/upload-document.dto";
 import { UpdateDocumentDto } from "./dto/update-document.dto";
 import { TrashItemDto } from "./dto/trash-item.dto";
-import { SearchIndexQueryDto } from "./search-index.dto";
-import { SearchIndexService } from "./search-index.service";
-import { MAX_WIKI_UPLOAD_BYTES } from "./upload-limits";
+import { SearchIndexQueryDto } from "./search/search-index.dto";
+import { SearchIndexService } from "./search/search-index.service";
+import { MAX_WIKI_UPLOAD_BYTES } from "./uploads/upload-limits";
 import { WikiService } from "./wiki.service";
 
 const backupStorage = diskStorage({

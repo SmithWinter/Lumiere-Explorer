@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { wikiDataDirectory } from "../common/storage-path";
 import { categories, contentVersions, documents, flows, users, wikiSchema } from "./schema";
-import type { WorkspaceBackupSnapshot, WorkspaceBackupVersion } from "./backup-types";
+import type { WorkspaceBackupSnapshot, WorkspaceBackupVersion } from "./backup/shared/backup-types";
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {

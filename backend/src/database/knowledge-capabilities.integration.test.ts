@@ -6,12 +6,12 @@ import { test } from "node:test";
 
 import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { AuditService } from "../audit/audit.service";
-import { BackupService } from "./backup.service";
+import { BackupService } from "./backup/backup.service";
 import { DatabaseService } from "./database.service";
-import { SearchIndexService } from "../wiki/search-index.service";
-import { VersionService } from "../wiki/version.service";
+import { SearchIndexService } from "../wiki/search/search-index.service";
+import { VersionService } from "../wiki/versions/version.service";
 import { WikiService } from "../wiki/wiki.service";
-import { ZipService } from "../wiki/zip.service";
+import { ZipService } from "../wiki/zip/zip.service";
 import { stagedUploadDirectory } from "../common/staged-upload";
 
 /** Mirrors what the disk-backed multer storage hands to the services. */

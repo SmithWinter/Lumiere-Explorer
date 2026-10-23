@@ -12,10 +12,10 @@ import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-import { wikiDataDirectory } from "../common/storage-path";
-import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
-import { DatabaseService } from "./database.service";
-import { ZipService } from "../wiki/zip.service";
+import { wikiDataDirectory } from "../../common/storage-path";
+import { ExpensiveOperationGate } from "../../common/expensive-operation-gate";
+import { DatabaseService } from "../database.service";
+import { ZipService } from "../../wiki/zip/zip.service";
 import {
   BackupCryptoError,
   decryptBackupFile,
@@ -23,9 +23,9 @@ import {
   isEncryptedBackupFile,
   sha256File,
   validateBackupPassword,
-} from "./backup-crypto";
-import type { WorkspaceBackupSnapshot } from "./backup-types";
-import { BackupContractException } from "./backup-errors";
+} from "./crypto/backup-crypto";
+import type { WorkspaceBackupSnapshot } from "./shared/backup-types";
+import { BackupContractException } from "./shared/backup-errors";
 import {
   collectExtractedPayload,
   copyWorkspaceDirectory,
@@ -35,7 +35,7 @@ import {
   validateDocumentStorageKey,
   validateStorageKey,
   type WorkspaceBackupFile,
-} from "./backup-payload-files";
+} from "./payload/backup-payload-files";
 import {
   finishRestoreJournal,
   isRestoreJournal,
@@ -45,7 +45,7 @@ import {
   rollbackRestoreJournal,
   writeRestoreJournal,
   type RestoreJournal,
-} from "./backup-restore-journal";
+} from "./journal/backup-restore-journal";
 import {
   isWorkspaceBackupManifest,
   parseWorkspaceSnapshot,
@@ -54,13 +54,13 @@ import {
   WORKSPACE_BACKUP_FORMAT,
   WORKSPACE_BACKUP_VERSION,
   type WorkspaceBackupManifest,
-} from "./backup-snapshot";
-import { extractTarArchive, MAX_MANIFEST_BYTES, normalizeArchivePath, writeTarGzip, type BackupSource } from "./backup-tar";
-import { formatWorkspaceBackupFileName } from "./backup-file-name";
-import { isSupportedFlowStorageKey } from "../wiki/flow-file-name";
-import { VersionService } from "../wiki/version.service";
+} from "./snapshot/backup-snapshot";
+import { extractTarArchive, MAX_MANIFEST_BYTES, normalizeArchivePath, writeTarGzip, type BackupSource } from "./tar/backup-tar";
+import { formatWorkspaceBackupFileName } from "./shared/backup-file-name";
+import { isSupportedFlowStorageKey } from "../../wiki/files/archify/flow-file-name";
+import { VersionService } from "../../wiki/versions/version.service";
 
-export type { BackupErrorCode } from "./backup-errors";
+export type { BackupErrorCode } from "./shared/backup-errors";
 
 export const MAX_BACKUP_UPLOAD_BYTES = 512 * 1024 * 1024;
 

@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import type { AuthUser, DocumentType } from "../common/types";
-import { wikiDataDirectory } from "../common/storage-path";
-import { DatabaseService } from "../database/database.service";
+import type { AuthUser, DocumentType } from "../../common/types";
+import { wikiDataDirectory } from "../../common/storage-path";
+import { DatabaseService } from "../../database/database.service";
 
 export type VersionEntityKind = "flow" | "document";
 export type VersionOperation = "created" | "updated" | "restored" | "legacy";

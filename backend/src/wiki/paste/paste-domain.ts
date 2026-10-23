@@ -8,16 +8,16 @@ import { AuditService } from "../../audit/audit.service";
 import { DatabaseService } from "../../database/database.service";
 import type { AuthUser } from "../../common/types";
 import { categories, flows } from "../../database/schema";
-import { allocateNextFlowTitle, normalizeFlowTitle } from "../flow-title";
-import { SearchIndexService } from "../search-index.service";
-import { VersionService } from "../version.service";
-import { ARCHIFY_FILE_EXTENSION, safeArchifyFileName } from "../flow-file-name";
+import { allocateNextFlowTitle, normalizeFlowTitle } from "../files/archify/flow-title";
+import { SearchIndexService } from "../search/search-index.service";
+import { VersionService } from "../versions/version.service";
+import { ARCHIFY_FILE_EXTENSION, safeArchifyFileName } from "../files/archify/flow-file-name";
 import type { PasteItemsDto } from "../dto/paste-items.dto";
 
-import type { WikiContext } from "./wiki-context";
-import type { WikiStorage } from "./wiki-storage";
-import type { WorkspaceSnapshot } from "./workspace-snapshot";
-import { CategoryRow, FlowRow } from "./wiki-records";
+import type { WikiContext } from "../shared/wiki-context";
+import type { WikiStorage } from "../shared/wiki-storage";
+import type { WorkspaceSnapshot } from "../shared/workspace-snapshot";
+import { CategoryRow, FlowRow } from "../shared/wiki-records";
 
 export class PasteDomain {
   private readonly database: DatabaseService;

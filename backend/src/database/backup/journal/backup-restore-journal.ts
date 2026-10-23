@@ -2,8 +2,8 @@ import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-import { wikiDataDirectory } from "../common/storage-path";
-import { isRecord } from "./backup-snapshot";
+import { wikiDataDirectory } from "../../../common/storage-path";
+import { isRecord } from "../snapshot/backup-snapshot";
 
 export const RESTORE_JOURNAL_VERSION = 1;
 const RESTORE_JOURNAL_FILE_NAME = "restore-journal.json";

@@ -1,9 +1,9 @@
 import type { AuditService } from "../../audit/audit.service";
 import type { ExpensiveOperationGate } from "../../common/expensive-operation-gate";
 import type { DatabaseService } from "../../database/database.service";
-import type { SearchIndexService } from "../search-index.service";
-import type { VersionService } from "../version.service";
-import type { ZipService } from "../zip.service";
+import type { SearchIndexService } from "../search/search-index.service";
+import type { VersionService } from "../versions/version.service";
+import type { ZipService } from "../zip/zip.service";
 import type { WikiStorage } from "./wiki-storage";
 import type { WorkspaceSnapshot } from "./workspace-snapshot";
 

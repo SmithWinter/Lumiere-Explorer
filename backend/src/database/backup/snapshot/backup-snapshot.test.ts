@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { BackupContractException } from "./backup-errors";
+import { BackupContractException } from "../shared/backup-errors";
 import {
   isWorkspaceBackupManifest,
   parseWorkspaceSnapshot,

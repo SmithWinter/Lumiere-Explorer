@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { DatabaseService } from "./database.service";
-import { SearchIndexService } from "../wiki/search-index.service";
+import { SearchIndexService } from "../wiki/search/search-index.service";
 
 test("indexes and searches an 800-file mixed knowledge fixture within the local budget", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lumiere-knowledge-performance-"));

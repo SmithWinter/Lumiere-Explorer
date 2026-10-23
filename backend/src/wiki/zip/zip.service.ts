@@ -5,7 +5,7 @@ import path from "node:path";
 import { Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { crc32, createInflateRaw } from "node:zlib";
-import { MAX_WIKI_UPLOAD_BYTES } from "./upload-limits";
+import { MAX_WIKI_UPLOAD_BYTES } from "../uploads/upload-limits";
 
 const MAX_ARCHIVE_ENTRIES = 5_000;
 const MAX_EXTRACTED_BYTES = 200 * 1024 * 1024;

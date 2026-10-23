@@ -5,11 +5,11 @@ import { AuditService } from "../../audit/audit.service";
 import { DatabaseService } from "../../database/database.service";
 import type { AuthUser } from "../../common/types";
 import { categories, documents, flows } from "../../database/schema";
-import { SearchIndexService } from "../search-index.service";
+import { SearchIndexService } from "../search/search-index.service";
 
-import type { WikiContext } from "./wiki-context";
-import type { WorkspaceSnapshot } from "./workspace-snapshot";
-import type { FileDomain } from "./file-domain";
+import type { WikiContext } from "../shared/wiki-context";
+import type { WorkspaceSnapshot } from "../shared/workspace-snapshot";
+import type { FileDomain } from "../files/file-domain";
 import {
   CategoryRow,
   FlowRow,
@@ -20,7 +20,7 @@ import {
   collectCategorySubtree,
   categoryPathLabel,
   WikiTrashSnapshot,
-} from "./wiki-records";
+} from "../shared/wiki-records";
 
 export class TrashDomain {
   private readonly database: DatabaseService;

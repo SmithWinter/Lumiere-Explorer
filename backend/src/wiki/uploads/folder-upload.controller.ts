@@ -1,11 +1,11 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 
-import { AdminGuard } from "../auth/admin.guard";
-import { AuthGuard } from "../auth/auth.guard";
-import { CurrentUser } from "../auth/current-user.decorator";
-import type { AuthUser } from "../common/types";
-import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../common/staged-upload";
+import { AdminGuard } from "../../auth/admin.guard";
+import { AuthGuard } from "../../auth/auth.guard";
+import { CurrentUser } from "../../auth/current-user.decorator";
+import type { AuthUser } from "../../common/types";
+import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../../common/staged-upload";
 import { CreateFolderUploadJobDto } from "./folder-upload.dto";
 import { FolderUploadService } from "./folder-upload.service";
 import { MAX_WIKI_UPLOAD_BYTES } from "./upload-limits";

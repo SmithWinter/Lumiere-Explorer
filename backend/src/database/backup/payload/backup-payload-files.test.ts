@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 
 import { BadRequestException, ConflictException } from "@nestjs/common";
 
-import { BackupContractException } from "./backup-errors";
+import { BackupContractException } from "../shared/backup-errors";
 import {
   collectExtractedPayload,
   copyWorkspaceDirectory,

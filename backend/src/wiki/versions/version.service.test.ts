@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { DatabaseService } from "../database/database.service";
+import { DatabaseService } from "../../database/database.service";
 import { VersionService } from "./version.service";
 
 test("content versions copy controlled payloads and can be discarded", async () => {

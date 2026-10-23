@@ -1,12 +1,12 @@
-import { documentFileDefinitionForStorageKey } from "../common/document-file";
-import { BackupContractException } from "./backup-errors";
+import { documentFileDefinitionForStorageKey } from "../../../common/document-file";
+import { BackupContractException } from "../shared/backup-errors";
 import type {
   WorkspaceBackupCategory,
   WorkspaceBackupDocument,
   WorkspaceBackupFlow,
   WorkspaceBackupSnapshot,
   WorkspaceBackupVersion,
-} from "./backup-types";
+} from "../shared/backup-types";
 
 export const WORKSPACE_BACKUP_FORMAT = "lumiere-explorer-workspace-backup";
 export const WORKSPACE_BACKUP_VERSION = 1;

@@ -1,6 +1,6 @@
 import { IsOptional, IsString, MaxLength } from "class-validator";
 
-import { MAX_WORKSPACE_BACKUP_NAME_LENGTH } from "../../database/backup-file-name";
+import { MAX_WORKSPACE_BACKUP_NAME_LENGTH } from "../../database/backup/shared/backup-file-name";
 
 export class ExportBackupDto {
   @IsOptional()

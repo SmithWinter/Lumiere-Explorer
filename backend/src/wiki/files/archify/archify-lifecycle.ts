@@ -4,20 +4,20 @@ import { mkdir, rename, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
-import { AuditService } from "../../audit/audit.service";
-import { DatabaseService } from "../../database/database.service";
-import type { AuthUser } from "../../common/types";
-import { flows } from "../../database/schema";
-import { copyFileExclusive } from "../../common/staged-upload";
-import { ZipService } from "../zip.service";
-import { SearchIndexService } from "../search-index.service";
-import { VersionService } from "../version.service";
+import { AuditService } from "../../../audit/audit.service";
+import { DatabaseService } from "../../../database/database.service";
+import type { AuthUser } from "../../../common/types";
+import { flows } from "../../../database/schema";
+import { copyFileExclusive } from "../../../common/staged-upload";
+import { ZipService } from "../../zip/zip.service";
+import { SearchIndexService } from "../../search/search-index.service";
+import { VersionService } from "../../versions/version.service";
 
-import type { WikiContext } from "./wiki-context";
-import type { WikiStorage } from "./wiki-storage";
-import type { WorkspaceSnapshot } from "./workspace-snapshot";
-import type { ArchifyFiles } from "./file-archify";
-import { FlowRow, mapFlow } from "./wiki-records";
+import type { WikiContext } from "../../shared/wiki-context";
+import type { WikiStorage } from "../../shared/wiki-storage";
+import type { WorkspaceSnapshot } from "../../shared/workspace-snapshot";
+import type { ArchifyFiles } from "./archify-files";
+import { FlowRow, mapFlow } from "../../shared/wiki-records";
 
 export class ArchifyLifecycle {
   private readonly database: DatabaseService;

@@ -2,12 +2,12 @@ import { BadRequestException, ConflictException } from "@nestjs/common";
 import { copyFile, lstat, mkdir, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { isDocumentStorageKeySafe } from "../common/document-file";
-import type { DocumentType } from "../common/types";
-import { isSupportedFlowStorageKey } from "../wiki/flow-file-name";
-import { sha256File } from "./backup-crypto";
-import { BackupContractException } from "./backup-errors";
-import { normalizeArchivePath } from "./backup-tar";
+import { isDocumentStorageKeySafe } from "../../../common/document-file";
+import type { DocumentType } from "../../../common/types";
+import { isSupportedFlowStorageKey } from "../../../wiki/files/archify/flow-file-name";
+import { sha256File } from "../crypto/backup-crypto";
+import { BackupContractException } from "../shared/backup-errors";
+import { normalizeArchivePath } from "../tar/backup-tar";
 
 export type WorkspaceBackupFile = {
   archivePath: string;

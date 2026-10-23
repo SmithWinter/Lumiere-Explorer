@@ -4,34 +4,34 @@ import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
-import { AuditService } from "../../audit/audit.service";
-import { DatabaseService } from "../../database/database.service";
-import type { AuthUser, DocumentRecord, DocumentType } from "../../common/types";
+import { AuditService } from "../../../audit/audit.service";
+import { DatabaseService } from "../../../database/database.service";
+import type { AuthUser, DocumentRecord, DocumentType } from "../../../common/types";
 import {
   documentFileDefinitionForName,
   hasDocumentFileSignature,
   type DocumentFileDefinition,
-} from "../../common/document-file";
-import { categories, documents } from "../../database/schema";
+} from "../../../common/document-file";
+import { categories, documents } from "../../../database/schema";
 import {
   copyFileExclusive,
   moveFileExclusive,
   readFileHead,
   stagedUploadPath,
-} from "../../common/staged-upload";
-import { SearchIndexService } from "../search-index.service";
-import { VersionService } from "../version.service";
-import { MAX_MARKDOWN_DOCUMENT_BYTES, MAX_WIKI_UPLOAD_BYTES } from "../upload-limits";
-import type { CreateMarkdownDocumentDto } from "../dto/create-markdown-document.dto";
-import type { UpdateDocumentDto } from "../dto/update-document.dto";
-import type { UploadDocumentDto } from "../dto/upload-document.dto";
-import { uploadConflictException } from "../upload-conflict";
+} from "../../../common/staged-upload";
+import { SearchIndexService } from "../../search/search-index.service";
+import { VersionService } from "../../versions/version.service";
+import { MAX_MARKDOWN_DOCUMENT_BYTES, MAX_WIKI_UPLOAD_BYTES } from "../../uploads/upload-limits";
+import type { CreateMarkdownDocumentDto } from "../../dto/create-markdown-document.dto";
+import type { UpdateDocumentDto } from "../../dto/update-document.dto";
+import type { UploadDocumentDto } from "../../dto/upload-document.dto";
+import { uploadConflictException } from "../../uploads/upload-conflict";
 
-import type { WikiContext } from "./wiki-context";
-import type { WikiStorage } from "./wiki-storage";
-import type { WorkspaceSnapshot } from "./workspace-snapshot";
-import type { FolderDomain } from "./folder-domain";
-import { DocumentRow, DocumentContent, documentContentSize, mapDocument } from "./wiki-records";
+import type { WikiContext } from "../../shared/wiki-context";
+import type { WikiStorage } from "../../shared/wiki-storage";
+import type { WorkspaceSnapshot } from "../../shared/workspace-snapshot";
+import type { FolderDomain } from "../../folders/folder-domain";
+import { DocumentRow, DocumentContent, documentContentSize, mapDocument } from "../../shared/wiki-records";
 
 export const MAX_DOCUMENT_UPLOAD_BYTES = MAX_WIKI_UPLOAD_BYTES;
 

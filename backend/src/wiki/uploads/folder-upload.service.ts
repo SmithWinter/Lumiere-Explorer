@@ -2,9 +2,9 @@ import { BadRequestException, ConflictException, HttpException, Injectable, NotF
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
-import type { AuthUser } from "../common/types";
-import { WikiService } from "./wiki.service";
-import { isSupportedArchifyUploadName } from "./flow-file-name";
+import type { AuthUser } from "../../common/types";
+import { WikiService } from "../wiki.service";
+import { isSupportedArchifyUploadName } from "../files/archify/flow-file-name";
 import {
   MAX_FOLDER_UPLOAD_ITEMS,
   MAX_FOLDER_UPLOAD_PATH_LENGTH,

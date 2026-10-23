@@ -3,8 +3,8 @@ import { test } from "node:test";
 
 import { BadRequestException } from "@nestjs/common";
 
-import type { AuthUser, DocumentRecord, FlowRecord } from "../common/types";
-import type { WikiService } from "./wiki.service";
+import type { AuthUser, DocumentRecord, FlowRecord } from "../../common/types";
+import type { WikiService } from "../wiki.service";
 import { FolderUploadService, folderFlowTitle, normalizeFolderRelativePath } from "./folder-upload.service";
 import { MAX_MARKDOWN_DOCUMENT_BYTES, MAX_WIKI_UPLOAD_BYTES } from "./upload-limits";
 
