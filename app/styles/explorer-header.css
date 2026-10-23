@@ -388,19 +388,6 @@
   border-top-color: rgba(255, 255, 255, 0.12);
 }
 
-:root[data-theme="light"] .wiki-profile-page-settings .wiki-admin-command-page .wiki-admin-command-description {
-  color: rgba(13, 37, 45, 0.68);
-}
-
-:root[data-theme="light"] .wiki-profile-page-settings .wiki-admin-command-page .wiki-backup-tree-summary,
-:root[data-theme="light"] .wiki-profile-page-settings .wiki-admin-command-page .wiki-backup-confirm-summary {
-  background: rgba(255, 255, 255, 0.74);
-}
-
-:root[data-theme="light"] .wiki-profile-page-settings .wiki-admin-command-page .wiki-backup-before-after {
-  background: rgba(255, 255, 255, 0.56);
-}
-
 .wiki-audit-terminal {
   --wiki-terminal-font: Consolas, "SFMono-Regular", "SF Mono", Menlo, Monaco, monospace;
   display: grid;
@@ -421,11 +408,6 @@
 
 .wiki-audit-terminal * {
   font-family: var(--wiki-terminal-font);
-}
-
-:root[data-theme="light"] .wiki-audit-terminal {
-  background: #10242b;
-  color: #d8f7fb;
 }
 
 .wiki-audit-terminal-filters {

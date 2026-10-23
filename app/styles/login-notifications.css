@@ -352,21 +352,6 @@
   box-shadow: 0 15px 26px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.24) inset;
 }
 
-:root[data-theme="light"] .mac-desktop-dock-item[data-tone="settings"] .mac-desktop-dock-icon,
-:root[data-theme="light"] .mac-desktop-dock-item[data-tone="trash"] .mac-desktop-dock-icon {
-  border-color: rgba(44, 64, 78, 0.2);
-  color: rgba(40, 57, 72, 0.74);
-  filter: saturate(0.72) brightness(0.96);
-}
-
-:root[data-theme="light"] .mac-desktop-dock-item[data-tone="settings"] .mac-desktop-dock-icon {
-  background: linear-gradient(145deg, #c4ced8 0%, #a8b5c2 48%, #8d9daa 100%);
-}
-
-:root[data-theme="light"] .mac-desktop-dock-item[data-tone="trash"] .mac-desktop-dock-icon {
-  background: linear-gradient(145deg, #b9c5cf 0%, #9cabb8 48%, #8494a1 100%);
-}
-
 /* Dock app tiles use the real macOS application artwork packaged in public/.
    The image owns its rounded-square surface; do not add a second simulated
    gradient tile or apply the utility-icon contrast filter to it. */
@@ -472,13 +457,6 @@
   --wiki-liquid-glass-card: rgba(255, 255, 255, 0.052);
   --wiki-liquid-glass-control: rgba(255, 255, 255, 0.085);
   --wiki-liquid-glass-highlight: rgba(255, 255, 255, 0.12);
-}
-
-:root[data-theme="light"] .wiki-liquid-glass-window {
-  --wiki-liquid-glass-panel: rgba(255, 255, 255, 0.42);
-  --wiki-liquid-glass-card: rgba(255, 255, 255, 0.34);
-  --wiki-liquid-glass-control: rgba(255, 255, 255, 0.5);
-  --wiki-liquid-glass-highlight: rgba(255, 255, 255, 0.72);
 }
 
 .wiki-liquid-glass-window .mac-finder-titlebar,
