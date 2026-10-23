@@ -1,11 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { createReadStream, createWriteStream } from "node:fs";
 import {
   copyFile,
   lstat,
   mkdir,
   mkdtemp,
-  open,
   readdir,
   readFile,
   rename,
@@ -15,10 +13,6 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { once } from "node:events";
-import { pipeline } from "node:stream/promises";
-import type { Writable } from "node:stream";
-import { createGzip, createGunzip } from "node:zlib";
 import { randomUUID } from "node:crypto";
 
 import { wikiDataDirectory } from "../common/storage-path";
@@ -42,17 +36,18 @@ import type {
   WorkspaceBackupSnapshot,
   WorkspaceBackupVersion,
 } from "./backup-types";
+import { BackupContractException } from "./backup-errors";
+import { extractTarArchive, MAX_MANIFEST_BYTES, normalizeArchivePath, writeTarGzip, type BackupSource } from "./backup-tar";
 import { formatWorkspaceBackupFileName } from "./backup-file-name";
 import { isSupportedFlowStorageKey } from "../wiki/flow-file-name";
 import { VersionService } from "../wiki/version.service";
+
+export type { BackupErrorCode } from "./backup-errors";
 
 export const MAX_BACKUP_UPLOAD_BYTES = 512 * 1024 * 1024;
 
 const WORKSPACE_BACKUP_FORMAT = "lumiere-explorer-workspace-backup";
 const WORKSPACE_BACKUP_VERSION = 1;
-const MAX_BACKUP_ENTRIES = 100_000;
-const MAX_BACKUP_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024;
-const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const EXPORT_DOWNLOAD_TTL_MS = 2 * 60 * 1000;
 const RESTORE_JOURNAL_VERSION = 1;
@@ -174,37 +169,6 @@ export type WorkspaceRestoreResult = {
   message: string;
 };
 
-export type BackupErrorCode =
-  | "BACKUP_DOWNLOAD_EXPIRED"
-  | "BACKUP_DOWNLOAD_FORBIDDEN"
-  | "BACKUP_PASSWORD_REQUIRED"
-  | "BACKUP_PASSWORD_INVALID"
-  | "BACKUP_PREVIEW_EXPIRED"
-  | "BACKUP_PREVIEW_FORBIDDEN"
-  | "BACKUP_PREVIEW_INVALID";
-
-class BackupContractException extends BadRequestException {
-  readonly code: BackupErrorCode;
-
-  constructor(code: BackupErrorCode, message: string) {
-    super({ code, message });
-    this.code = code;
-  }
-}
-
-type BackupSource =
-  | { archivePath: string; buffer: Buffer; sizeBytes: number }
-  | { archivePath: string; sourcePath: string; sizeBytes: number };
-
-type TarReadState = {
-  kind: "file" | "longpath";
-  name: string;
-  remaining: number;
-  padding: number;
-  chunks: Buffer[];
-  handle?: Awaited<ReturnType<typeof open>>;
-};
-
 export type BackupArtifact = {
   path: string;
   fileName: string;
@@ -316,7 +280,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         ...documentFiles,
         ...versionFiles,
       ];
-      await this.writeTarGzip(rawArchivePath, sources);
+      await writeTarGzip(rawArchivePath, sources);
 
       let artifactPath = rawArchivePath;
       if (password) {
@@ -396,7 +360,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       }
 
       const extractedDirectory = path.join(previewDirectory, "extracted");
-      const extracted = await this.extractTarArchive(archivePath, extractedDirectory);
+      const extracted = await extractTarArchive(archivePath, extractedDirectory);
       if (!isWorkspaceBackupManifest(extracted.manifest)) {
         throw new BackupContractException("BACKUP_PREVIEW_INVALID", "Tệp backup không đúng định dạng workspace.");
       }
@@ -734,7 +698,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     const actualDataPaths = new Set([...extracted.paths].filter((archivePath) => archivePath !== "manifest.json"));
     const listed = new Set<string>();
     for (const file of manifest.files) {
-      const archivePath = this.normalizeArchivePath(file.path);
+      const archivePath = normalizeArchivePath(file.path);
       const fileSizeBytes = file.sizeBytes;
       if (archivePath === "manifest.json" || listed.has(archivePath) || !extracted.paths.has(archivePath)) {
         throw new BackupContractException("BACKUP_PREVIEW_INVALID", "manifest.json không khớp dữ liệu bản sao lưu.");
@@ -891,7 +855,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   }
 
   private resolvePayloadFile(payloadDirectory: string, archivePath: string) {
-    const normalized = this.normalizeArchivePath(archivePath);
+    const normalized = normalizeArchivePath(archivePath);
     const resolved = path.resolve(payloadDirectory, ...normalized.split("/"));
     if (!resolved.startsWith(`${path.resolve(payloadDirectory)}${path.sep}`)) {
       throw new BackupContractException("BACKUP_PREVIEW_INVALID", "Bản sao lưu chứa đường dẫn tệp không an toàn.");
@@ -1158,333 +1122,6 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }
     return new BadRequestException(fallback);
   }
-
-  private async writeTarGzip(targetPath: string, sources: BackupSource[]) {
-    const gzip = createGzip({ level: 6 });
-    const output = createWriteStream(targetPath, { flags: "wx" });
-    const completed = pipeline(gzip, output);
-    try {
-      for (const source of sources) {
-        await this.writeTarSource(gzip, source);
-      }
-      gzip.end(Buffer.alloc(1024));
-      await completed;
-    } catch (error) {
-      gzip.destroy();
-      output.destroy();
-      await completed.catch(() => undefined);
-      throw error;
-    }
-  }
-
-  private async writeTarSource(stream: Writable, source: BackupSource) {
-    await this.writeTarHeader(stream, source.archivePath, source.sizeBytes, "0");
-    if ("buffer" in source) {
-      await this.writeChunk(stream, source.buffer);
-    } else {
-      for await (const chunk of createReadStream(source.sourcePath)) {
-        await this.writeChunk(stream, Buffer.from(chunk));
-      }
-    }
-    await this.writePadding(stream, source.sizeBytes);
-  }
-
-  private async writeTarHeader(stream: Writable, archivePath: string, sizeBytes: number, type: "0" | "L") {
-    if (Buffer.byteLength(archivePath, "utf8") > 255) {
-      throw new BadRequestException(`Đường dẫn bản sao lưu quá dài: ${archivePath}.`);
-    }
-    if (Buffer.byteLength(archivePath, "utf8") > 100) {
-      const longPath = Buffer.from(`${archivePath}\0`, "utf8");
-      await this.writeTarBufferEntry(stream, "././@LongLink", longPath, "L");
-      archivePath = "long-path";
-    }
-    await this.writeChunk(stream, this.createTarHeader(archivePath, sizeBytes, type));
-  }
-
-  private async writeTarBufferEntry(stream: Writable, archivePath: string, buffer: Buffer, type: "0" | "L") {
-    await this.writeChunk(stream, this.createTarHeader(archivePath, buffer.length, type));
-    await this.writeChunk(stream, buffer);
-    await this.writePadding(stream, buffer.length);
-  }
-
-  private async writePadding(stream: Writable, sizeBytes: number) {
-    const padding = (512 - (sizeBytes % 512)) % 512;
-    if (padding > 0) {
-      await this.writeChunk(stream, Buffer.alloc(padding));
-    }
-  }
-
-  private async writeChunk(stream: Writable, chunk: Buffer) {
-    if (!stream.write(chunk)) {
-      await once(stream, "drain");
-    }
-  }
-
-  private createTarHeader(archivePath: string, sizeBytes: number, type: "0" | "L") {
-    const header = Buffer.alloc(512, 0);
-    let name = archivePath;
-    let prefix = "";
-    if (Buffer.byteLength(archivePath, "utf8") > 100) {
-      let splitAt = archivePath.lastIndexOf("/");
-      while (splitAt > 0) {
-        const candidatePrefix = archivePath.slice(0, splitAt);
-        const candidateName = archivePath.slice(splitAt + 1);
-        if (Buffer.byteLength(candidatePrefix, "utf8") <= 155 && Buffer.byteLength(candidateName, "utf8") <= 100) {
-          prefix = candidatePrefix;
-          name = candidateName;
-          break;
-        }
-        splitAt = archivePath.lastIndexOf("/", splitAt - 1);
-      }
-      if (!prefix) {
-        name = "long-path";
-      }
-    }
-    this.writeTarString(header, 0, 100, name);
-    this.writeTarOctal(header, 100, 8, 0o644);
-    this.writeTarOctal(header, 108, 8, 0);
-    this.writeTarOctal(header, 116, 8, 0);
-    this.writeTarOctal(header, 124, 12, sizeBytes);
-    this.writeTarOctal(header, 136, 12, Math.floor(Date.now() / 1000));
-    header.fill(0x20, 148, 156);
-    header[156] = type.charCodeAt(0);
-    this.writeTarString(header, 257, 6, "ustar");
-    this.writeTarString(header, 263, 2, "00");
-    this.writeTarString(header, 265, 32, "lumiere");
-    this.writeTarString(header, 297, 32, "lumiere");
-    this.writeTarString(header, 345, 155, prefix);
-    const checksum = header.reduce((sum, byte) => sum + byte, 0);
-    const checksumText = checksum.toString(8).padStart(6, "0");
-    header.write(`${checksumText}\0 `, 148, 8, "ascii");
-    return header;
-  }
-
-  private writeTarString(buffer: Buffer, offset: number, length: number, value: string) {
-    const encoded = Buffer.from(value, "utf8");
-    if (encoded.length > length) {
-      throw new BadRequestException("Bản sao lưu có metadata vượt quá giới hạn TAR.");
-    }
-    encoded.copy(buffer, offset);
-  }
-
-  private writeTarOctal(buffer: Buffer, offset: number, length: number, value: number) {
-    const encoded = Buffer.from(`${Math.max(0, Math.floor(value)).toString(8).padStart(length - 1, "0")}\0`, "ascii");
-    if (encoded.length > length) {
-      throw new BadRequestException("Bản sao lưu có tệp vượt quá giới hạn TAR.");
-    }
-    encoded.copy(buffer, offset);
-  }
-
-  private async extractTarArchive(archivePath: string, destinationDirectory: string) {
-    const isGzip = await this.isGzipArchive(archivePath);
-    const source = createReadStream(archivePath);
-    const archive = isGzip ? source.pipe(createGunzip()) : source;
-    let carry = Buffer.alloc(0);
-    let state: TarReadState | null = null;
-    let longPath: string | null = null;
-    let ended = false;
-    let entryCount = 0;
-    let uncompressedBytes = 0;
-    const paths = new Set<string>();
-    const sizes = new Map<string, number>();
-    const openHandles = new Set<Awaited<ReturnType<typeof open>>>();
-
-    try {
-      for await (const rawChunk of archive) {
-        const chunk = Buffer.from(rawChunk);
-        carry = carry.length > 0 ? Buffer.concat([carry, chunk]) : chunk;
-        while (true) {
-          if (!state) {
-            if (ended || carry.length < 512) {
-              break;
-            }
-            const header = carry.subarray(0, 512);
-            carry = carry.subarray(512);
-            if (header.every((byte) => byte === 0)) {
-              ended = true;
-              continue;
-            }
-
-            entryCount += 1;
-            if (entryCount > MAX_BACKUP_ENTRIES) {
-              throw new BadRequestException("Bản sao lưu chứa quá nhiều tệp.");
-            }
-            const entry = this.parseTarHeader(header);
-            if (entry.type === "L") {
-              if (entry.size > 4096) {
-                throw new BadRequestException("Bản sao lưu có đường dẫn tệp quá dài.");
-              }
-              state = {
-                kind: "longpath",
-                name: "",
-                remaining: entry.size,
-                padding: (512 - (entry.size % 512)) % 512,
-                chunks: [],
-              };
-              continue;
-            }
-            if (entry.type !== "0" && entry.type !== "\0") {
-              throw new BadRequestException("Bản sao lưu chứa loại mục TAR không được hỗ trợ.");
-            }
-
-            const archiveEntryPath = this.normalizeArchivePath(longPath ?? entry.name);
-            longPath = null;
-            if (paths.has(archiveEntryPath)) {
-              throw new BadRequestException(`Bản sao lưu chứa tệp trùng lặp: ${archiveEntryPath}.`);
-            }
-            const outputPath = this.resolveImportPath(destinationDirectory, archiveEntryPath);
-            await mkdir(path.dirname(outputPath), { recursive: true });
-            const handle = await open(outputPath, "w");
-            openHandles.add(handle);
-            paths.add(archiveEntryPath);
-            sizes.set(archiveEntryPath, entry.size);
-            uncompressedBytes += entry.size;
-            if (uncompressedBytes > MAX_BACKUP_UNCOMPRESSED_BYTES) {
-              throw new BadRequestException("Bản sao lưu sau khi giải nén vượt quá 2 GB.");
-            }
-            state = {
-              kind: "file",
-              name: archiveEntryPath,
-              remaining: entry.size,
-              padding: (512 - (entry.size % 512)) % 512,
-              chunks: [],
-              handle,
-            };
-          }
-
-          if (!state) {
-            continue;
-          }
-          if (state.remaining > 0) {
-            if (carry.length === 0) {
-              break;
-            }
-            const size = Math.min(state.remaining, carry.length);
-            const payload = carry.subarray(0, size);
-            carry = carry.subarray(size);
-            if (state.kind === "file") {
-              await state.handle?.write(payload);
-            } else {
-              state.chunks.push(payload);
-            }
-            state.remaining -= size;
-            continue;
-          }
-          if (state.padding > 0) {
-            if (carry.length === 0) {
-              break;
-            }
-            const size = Math.min(state.padding, carry.length);
-            carry = carry.subarray(size);
-            state.padding -= size;
-            continue;
-          }
-
-          if (state.kind === "file") {
-            await state.handle?.close();
-            if (state.handle) {
-              openHandles.delete(state.handle);
-            }
-          } else {
-            longPath = Buffer.concat(state.chunks).toString("utf8").replace(/\0.*$/, "");
-            if (!longPath) {
-              throw new BadRequestException("Bản sao lưu có đường dẫn dài không hợp lệ.");
-            }
-          }
-          state = null;
-        }
-      }
-    } catch (error) {
-      for (const handle of openHandles) {
-        await handle.close().catch(() => undefined);
-      }
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new BadRequestException("Không thể đọc tệp bản sao lưu TAR hoặc TAR.GZ.");
-    }
-
-    if (!ended || state || longPath) {
-      throw new BadRequestException("Bản sao lưu TAR hoặc TAR.GZ bị thiếu phần kết thúc hoặc dữ liệu chưa hoàn tất.");
-    }
-    if (!paths.has("manifest.json")) {
-      throw new BadRequestException("Bản sao lưu thiếu manifest.json.");
-    }
-
-    let manifest: unknown;
-    try {
-      const manifestBuffer = await readFile(path.join(destinationDirectory, "manifest.json"));
-      if (manifestBuffer.length > MAX_MANIFEST_BYTES) {
-        throw new BadRequestException("manifest.json của bản sao lưu quá lớn.");
-      }
-      manifest = JSON.parse(manifestBuffer.toString("utf8")) as unknown;
-    } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new BadRequestException("manifest.json của bản sao lưu không hợp lệ.");
-    }
-    return { manifest, paths, sizes };
-  }
-
-  private async isGzipArchive(archivePath: string) {
-    const handle = await open(archivePath, "r");
-    try {
-      const marker = Buffer.alloc(2);
-      const result = await handle.read(marker, 0, marker.length, 0);
-      return result.bytesRead === 2 && marker[0] === 0x1f && marker[1] === 0x8b;
-    } finally {
-      await handle.close();
-    }
-  }
-
-  private parseTarHeader(header: Buffer) {
-    const name = this.readTarString(header, 0, 100);
-    const prefix = this.readTarString(header, 345, 155);
-    const type = String.fromCharCode(header[156] || 0);
-    const fullName = prefix ? `${prefix}/${name}` : name;
-    const size = this.readTarOctal(header, 124, 12);
-    if (!Number.isSafeInteger(size) || size < 0) {
-      throw new BadRequestException("Bản sao lưu có kích thước TAR không hợp lệ.");
-    }
-    return { name: fullName, type, size };
-  }
-
-  private readTarString(buffer: Buffer, offset: number, length: number) {
-    const raw = buffer.subarray(offset, offset + length);
-    const zero = raw.indexOf(0);
-    return raw.subarray(0, zero < 0 ? raw.length : zero).toString("utf8");
-  }
-
-  private readTarOctal(buffer: Buffer, offset: number, length: number) {
-    const value = this.readTarString(buffer, offset, length).trim();
-    return value ? Number.parseInt(value, 8) : 0;
-  }
-
-  private normalizeArchivePath(value: string) {
-    const normalized = path.posix.normalize(value.replaceAll("\\", "/"));
-    if (!value || value.includes("\0") || value.startsWith("/") || normalized === "." || normalized === ".." || normalized.startsWith("../")) {
-      throw new BadRequestException("Bản sao lưu chứa đường dẫn tệp không an toàn.");
-    }
-    return normalized;
-  }
-
-  private resolveImportPath(destinationDirectory: string, archivePath: string) {
-    const isTransientStoragePath = archivePath === "storage/.backup-imports"
-      || archivePath.startsWith("storage/.backup-imports/");
-    if (isTransientStoragePath
-      || (archivePath !== "manifest.json"
-        && archivePath !== "workspace.json"
-        && !archivePath.startsWith("storage/"))) {
-      throw new BadRequestException(`Bản sao lưu chứa tệp ngoài phạm vi cho phép: ${archivePath}.`);
-    }
-    const outputPath = path.resolve(destinationDirectory, ...archivePath.split("/"));
-    if (!outputPath.startsWith(`${path.resolve(destinationDirectory)}${path.sep}`)) {
-      throw new BadRequestException("Bản sao lưu chứa đường dẫn tệp không an toàn.");
-    }
-    return outputPath;
-  }
-
 }
 
 async function renameEntry(source: string, destination: string) {
