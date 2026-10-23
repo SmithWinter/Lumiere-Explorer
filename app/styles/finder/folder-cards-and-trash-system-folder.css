@@ -1,0 +1,374 @@
+/* Folder cards need a clearer Finder-style affordance than flow cards so the
+   directory action is discoverable before the user opens it. */
+.wiki-root-page .wiki-directory-category-row:hover {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft);
+  box-shadow:
+    0 0 0 1px var(--accent-line),
+    0 0 30px var(--interactive-shadow),
+    0 16px 34px rgba(0, 0, 0, 0.2);
+}
+
+.wiki-root-page .wiki-directory-category-row:hover .wiki-directory-select > svg,
+.wiki-root-page .wiki-directory-category-row:hover .wiki-directory-folder-copy strong,
+.wiki-root-page .wiki-directory-category-row:hover .wiki-directory-count {
+  color: var(--icon-active);
+}
+
+.wiki-root-page .wiki-directory-row:focus-within,
+.wiki-root-page .wiki-directory-flow-row:focus-within {
+  border-color: var(--accent-line) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-root-page .wiki-directory-category-row {
+    transition-duration: 0.01ms;
+  }
+}
+
+.wiki-root-page .wiki-directory-select {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0;
+  min-height: 228px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 13px;
+  padding: 20px 18px 18px !important;
+  border-radius: 0;
+  text-align: left;
+}
+
+.wiki-root-page .wiki-directory-select > svg,
+.wiki-root-page .wiki-directory-flow-row > svg:first-child {
+  width: 54px !important;
+  height: 54px !important;
+  flex: 0 0 54px;
+  margin: 0;
+}
+
+.wiki-root-page .wiki-directory-folder-copy,
+.wiki-root-page .wiki-directory-flow-copy {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 5px;
+  overflow: visible;
+}
+
+.wiki-root-page .wiki-directory-folder-copy strong,
+.wiki-root-page .wiki-directory-flow-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1.18;
+  text-overflow: clip;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.wiki-root-page .wiki-directory-folder-copy small,
+.wiki-root-page .wiki-directory-flow-copy small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.wiki-root-page .wiki-directory-folder-copy .wiki-directory-result-location,
+.wiki-root-page .wiki-directory-flow-copy .wiki-directory-result-location {
+  font-family: var(--mono);
+  font-size: 12px;
+  -webkit-line-clamp: 2;
+}
+
+.wiki-root-page .wiki-directory-count {
+  margin-top: auto;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.wiki-root-page .wiki-directory-flow-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 13px;
+  padding: 20px 18px 16px !important;
+}
+
+.wiki-root-page .wiki-directory-flow-copy {
+  align-self: start;
+}
+
+/* Keep the folder icon, selection tick and action menu on one visual axis. */
+
+.wiki-root-page .wiki-directory-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .wiki-root-page .wiki-directory-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    padding: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .wiki-root-page .wiki-directory-items {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .wiki-root-page .wiki-directory-row,
+  .wiki-root-page .wiki-directory-flow-row,
+  .wiki-root-page .wiki-directory-select {
+    min-height: 210px;
+  }
+}
+
+/* Keep the Finder surface deterministic even when the browser has retained
+   an older button/list rule during development. These selectors intentionally
+   cover both the page shell and the workspace shell so the directory cannot
+   fall back to native button and row geometry. */
+
+.wiki-root-page .wiki-directory-items,
+.wiki-app-shell .wiki-directory-items {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(228px, auto) !important;
+  align-items: stretch !important;
+  gap: 14px !important;
+  padding: 16px !important;
+}
+
+.wiki-root-page .wiki-directory-row,
+.wiki-root-page .wiki-directory-flow-row,
+.wiki-app-shell .wiki-directory-row,
+.wiki-app-shell .wiki-directory-flow-row {
+  position: relative !important;
+  display: block !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 228px !important;
+  overflow: hidden !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 14px !important;
+  background: var(--card-surface) !important;
+}
+
+.wiki-root-page .wiki-directory-select,
+.wiki-app-shell .wiki-directory-select {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 228px !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: 13px !important;
+  padding: 20px 18px 18px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  text-align: left !important;
+}
+
+.wiki-root-page .wiki-directory-flow-row,
+.wiki-app-shell .wiki-directory-flow-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto minmax(0, 1fr) auto !important;
+  gap: 13px !important;
+  padding: 20px 18px 16px !important;
+}
+
+/* Card menus use one shared affordance for both categories and flows. Flow
+   actions remain in the footer while the overflow trigger stays on the same
+   top-right axis as the category card. */
+
+/* Primary directory icons use a shared frame and normalize the visible SVG
+   silhouette height. Semantic classes keep the calibration stable when the
+   admin checkbox becomes the first grid child. */
+.wiki-root-page .wiki-directory-item-icon,
+.wiki-app-shell .wiki-directory-item-icon {
+  display: block;
+  flex: 0 0 54px !important;
+  width: 54px !important;
+  height: 54px !important;
+  margin: 0;
+  color: var(--icon-flow);
+  transform-origin: center;
+}
+
+.wiki-root-page .wiki-directory-category-icon,
+.wiki-app-shell .wiki-directory-category-icon {
+  color: var(--icon-category);
+  transform: translateY(-1px) scale(1.24);
+}
+
+.wiki-root-page .wiki-directory-flow-icon,
+.wiki-app-shell .wiki-directory-flow-icon {
+  color: var(--icon-flow);
+  transform: none;
+}
+
+.wiki-root-page .wiki-directory-navigation-icon,
+.wiki-app-shell .wiki-directory-navigation-icon {
+  color: var(--icon-navigation);
+}
+
+.wiki-root-page .wiki-directory-flow-row:hover .wiki-directory-flow-icon,
+.wiki-app-shell .wiki-directory-flow-row:hover .wiki-directory-flow-icon,
+.wiki-root-page .wiki-directory-row:focus-within .wiki-directory-item-icon,
+.wiki-app-shell .wiki-directory-row:focus-within .wiki-directory-item-icon,
+.wiki-root-page .wiki-directory-flow-row:focus-within .wiki-directory-item-icon,
+.wiki-app-shell .wiki-directory-flow-row:focus-within .wiki-directory-item-icon,
+.wiki-root-page .wiki-directory-row.is-selected .wiki-directory-item-icon,
+.wiki-app-shell .wiki-directory-row.is-selected .wiki-directory-item-icon,
+.wiki-root-page .wiki-directory-flow-row.is-selected .wiki-directory-item-icon,
+.wiki-app-shell .wiki-directory-flow-row.is-selected .wiki-directory-item-icon {
+  color: var(--icon-active);
+}
+
+.wiki-root-page .wiki-directory-flow-row:hover .wiki-directory-flow-icon,
+.wiki-app-shell .wiki-directory-flow-row:hover .wiki-directory-flow-icon {
+  transform: none;
+  filter: none;
+  animation: none;
+}
+
+.wiki-root-page .wiki-directory-category-row:hover .wiki-directory-category-icon,
+.wiki-root-page .wiki-directory-category-row:focus-within .wiki-directory-category-icon,
+.wiki-app-shell .wiki-directory-category-row:hover .wiki-directory-category-icon,
+.wiki-app-shell .wiki-directory-category-row:focus-within .wiki-directory-category-icon {
+  transform: translateY(-1px) scale(1.24) !important;
+  filter: none !important;
+  animation: none !important;
+}
+
+/* The overflow affordance is a control, but its three-dot silhouette should
+   stay stable instead of inheriting the decorative icon gesture. */
+/* Trash is a system Folder in the root Finder view, not a persisted category.
+   Keep the member state visible while making the permission boundary explicit. */
+
+.wiki-explorer-tool-content {
+  min-width: 0;
+  margin-top: 24px;
+}
+
+@media (max-width: 1024px) {
+  .wiki-root-page .wiki-directory-items,
+  .wiki-app-shell .wiki-directory-items {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 720px) {
+
+  .wiki-root-page .wiki-directory-items,
+  .wiki-app-shell .wiki-directory-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    padding: 12px !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .wiki-root-page .wiki-directory-items,
+.wiki-app-shell .wiki-directory-items {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .wiki-root-page .wiki-directory-items,
+  .wiki-app-shell .wiki-directory-items {
+    gap: 10px !important;
+    padding: 10px !important;
+  }
+}
+
+/* Confirmation dialogs use a compact width with deliberate vertical breathing
+   room instead of inheriting the wide admin-command modal geometry. */
+.wiki-admin-command-modal.wiki-confirm-modal {
+  width: min(680px, calc(100vw - 48px));
+  min-height: 0;
+  padding: 24px 26px 22px;
+}
+
+.wiki-admin-command-modal.wiki-confirm-modal .wiki-admin-flow-modal-header {
+  padding-bottom: 18px;
+}
+
+.wiki-admin-command-modal.wiki-confirm-modal .wiki-admin-command-modal-body {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 2px 0;
+}
+
+.wiki-admin-command-modal.wiki-confirm-modal .wiki-admin-flow-modal-header h2 {
+  font-size: clamp(var(--font-size-h2), 3vw, 38px);
+  line-height: 1.08;
+}
+
+.wiki-admin-command-modal.wiki-confirm-modal .wiki-confirm-modal-actions {
+  margin-top: 0;
+  padding-top: 22px;
+}
+
+@media (max-width: 620px) {
+  .wiki-admin-command-modal.wiki-confirm-modal {
+    width: 100%;
+    padding: 18px;
+  }
+
+  .wiki-admin-command-modal.wiki-confirm-modal .wiki-admin-command-modal-body {
+    padding-inline: 0;
+  }
+}
+
+/* Public Archify Wiki introduction. Keep this surface static and separate
+   from the authenticated Finder so it can never inherit workspace data. */
+.wiki-landing-page {
+  --landing-max-width: 1320px;
+  --landing-gutter: clamp(20px, 4.2vw, 56px);
+  --landing-space-1: 8px;
+  --landing-space-2: 12px;
+  --landing-space-3: 18px;
+  --landing-space-4: 24px;
+  --landing-space-5: 32px;
+  --landing-space-6: 48px;
+  --landing-space-7: 72px;
+  --landing-space-8: 104px;
+  min-height: 100dvh;
+  overflow: clip;
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.wiki-landing-page) {
+    scroll-behavior: auto;
+  }
+
+  .wiki-landing-page *,
+  .wiki-landing-page *::before,
+  .wiki-landing-page *::after {
+    animation-duration: 0.01ms;
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+  }
+}

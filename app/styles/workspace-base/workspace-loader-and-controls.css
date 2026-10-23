@@ -1,0 +1,591 @@
+/* Authenticated wiki workspace */
+.wiki-root-page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 72% -12%, var(--page-glow), transparent 34rem),
+    var(--bg);
+  color: var(--text);
+}
+
+.wiki-loading-screen {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  color: var(--text-soft);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wiki-brand-loader {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  text-align: center;
+}
+
+.wiki-brand-loader-cosmos {
+  --wiki-cosmos-x: 50%;
+  --wiki-cosmos-y: 50%;
+  --wiki-cosmos-core: #020609;
+  --wiki-cosmos-halo: rgba(46, 168, 232, 0.16);
+  --wiki-cosmos-particle: var(--accent);
+  --wiki-cosmos-particle-bright: var(--accent-hover);
+  --wiki-cosmos-spark: #ffffff;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100vw;
+  height: 100vh;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wiki-brand-loader-cosmos-ambient,
+.wiki-brand-loader-cosmos-horizon,
+.wiki-brand-loader-cosmos-particles {
+  position: absolute;
+  top: var(--wiki-cosmos-y);
+  left: var(--wiki-cosmos-x);
+  pointer-events: none;
+}
+
+.wiki-brand-loader-cosmos-ambient {
+  width: min(100vw, 1080px);
+  height: min(100vh, 760px);
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(ellipse at center, var(--wiki-cosmos-halo), transparent 38%),
+    radial-gradient(circle at 18% 34%, rgba(46, 168, 232, 0.06), transparent 20%),
+    radial-gradient(circle at 84% 68%, rgba(46, 168, 232, 0.05), transparent 18%);
+  filter: blur(18px);
+  opacity: 0.72;
+  animation: wiki-brand-loader-cosmos-breathe 3.6s ease-in-out infinite;
+}
+
+.wiki-brand-loader-cosmos-horizon {
+  width: clamp(150px, 22vw, 280px);
+  height: clamp(150px, 22vw, 280px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--wiki-cosmos-core) 0 27%, transparent 39%),
+    radial-gradient(circle, transparent 0 34%, var(--accent-soft) 49%, transparent 72%);
+  box-shadow: 0 0 62px var(--wiki-cosmos-halo);
+  filter: blur(2px);
+  opacity: 0.62;
+  animation: wiki-brand-loader-cosmos-horizon 2.2s ease-in-out infinite;
+}
+
+.wiki-brand-loader-cosmos-particles {
+  width: 100vw;
+  height: 100vh;
+  transform: translate(-50%, -50%);
+}
+
+.wiki-brand-loader-cosmos-particles span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--wiki-cosmos-size);
+  height: var(--wiki-cosmos-size);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--wiki-cosmos-spark), var(--wiki-cosmos-particle-bright) 38%, var(--wiki-cosmos-particle));
+  box-shadow: 0 0 6px var(--wiki-cosmos-particle), 0 0 16px var(--wiki-cosmos-halo);
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--wiki-cosmos-angle)) translateX(var(--wiki-cosmos-radius)) scale(0.14);
+  animation: wiki-brand-loader-cosmos-infall var(--wiki-cosmos-duration) cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+  animation-delay: var(--wiki-cosmos-delay);
+}
+
+.wiki-brand-loader-mark,
+.wiki-brand-loader-copy {
+  position: relative;
+  z-index: 2;
+}
+
+.wiki-brand-loader-mark {
+  position: relative;
+  display: grid;
+  width: clamp(144px, 20vw, 176px);
+  height: clamp(144px, 20vw, 176px);
+  place-items: center;
+  isolation: isolate;
+}
+
+.wiki-brand-loader-energy-field,
+.wiki-brand-loader-energy-core,
+.wiki-brand-loader-energy-particles {
+  position: absolute;
+  pointer-events: none;
+}
+
+.wiki-brand-loader-energy-field {
+  inset: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-line), transparent 68%);
+  filter: blur(7px);
+  opacity: 0.72;
+  animation: wiki-brand-loader-energy-field 2.4s ease-in-out infinite;
+}
+
+.wiki-brand-loader-energy-core {
+  inset: 44px;
+  z-index: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-hover), transparent 68%);
+  filter: blur(18px);
+  opacity: 0.58;
+  animation: wiki-brand-loader-energy-core 1.6s ease-in-out infinite;
+}
+
+.wiki-brand-loader-energy-particles {
+  inset: 0;
+  z-index: 2;
+}
+
+.wiki-brand-loader-energy-particles span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--wiki-loader-size);
+  height: var(--wiki-loader-size);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff, var(--accent-hover) 38%, var(--accent));
+  box-shadow: 0 0 7px var(--accent), 0 0 18px var(--interactive-shadow);
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--wiki-loader-angle)) translateX(var(--wiki-loader-distance)) scale(0.2);
+  transform-origin: center;
+  animation: wiki-brand-loader-energy-converge var(--wiki-loader-duration) cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+  animation-delay: var(--wiki-loader-delay);
+}
+
+.wiki-brand-loader-progress-ring {
+  position: absolute;
+  inset: -8px;
+  z-index: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) 0 28%, transparent 28% 100%);
+  opacity: 0.5;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: wiki-brand-loader-spin 1.1s linear infinite;
+}
+
+.wiki-brand-loader-avatar {
+  position: relative;
+  z-index: 4;
+  width: clamp(92px, 13vw, 112px);
+  height: clamp(92px, 13vw, 112px);
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  object-fit: cover;
+  box-shadow: 0 0 0 10px var(--accent-soft), 0 16px 34px var(--interactive-shadow);
+  animation: wiki-brand-loader-pulse 1.8s ease-in-out infinite;
+}
+
+.wiki-brand-loader-copy {
+  display: grid;
+  gap: 9px;
+}
+
+.wiki-brand-loader-copy strong {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+}
+
+.wiki-brand-loader-copy span {
+  color: var(--text-muted);
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+
+.wiki-brand-loader-copy small {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+
+@keyframes wiki-brand-loader-pulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes wiki-brand-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes wiki-brand-loader-energy-converge {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--wiki-loader-angle)) translateX(var(--wiki-loader-distance)) scale(0.15);
+  }
+
+  14% {
+    opacity: 0.35;
+    transform: translate(-50%, -50%) rotate(calc(var(--wiki-loader-angle) + var(--wiki-loader-drift))) translateX(var(--wiki-loader-distance)) scale(0.6);
+  }
+
+  42% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(calc(var(--wiki-loader-angle) + var(--wiki-loader-drift))) translateX(36px) scale(1);
+  }
+
+  68% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) rotate(calc(var(--wiki-loader-angle) - var(--wiki-loader-drift))) translateX(14px) scale(0.8);
+  }
+
+  84% {
+    opacity: 0.22;
+    transform: translate(-50%, -50%) rotate(var(--wiki-loader-angle)) translateX(2px) scale(0.45);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--wiki-loader-angle)) translateX(0) scale(0.05);
+  }
+}
+
+@keyframes wiki-brand-loader-energy-field {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.94);
+  }
+
+  50% {
+    opacity: 0.58;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes wiki-brand-loader-energy-core {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.86);
+  }
+
+  50% {
+    opacity: 0.56;
+    transform: scale(1.12);
+  }
+}
+@keyframes wiki-brand-loader-cosmos-infall {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--wiki-cosmos-angle)) translateX(var(--wiki-cosmos-radius)) scale(0.14);
+  }
+
+  14% {
+    opacity: 0.46;
+    transform: translate(-50%, -50%) rotate(calc(var(--wiki-cosmos-angle) + var(--wiki-cosmos-drift))) translateX(var(--wiki-cosmos-radius)) scale(0.72);
+  }
+
+  42% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) rotate(calc(var(--wiki-cosmos-angle) + var(--wiki-cosmos-drift))) translateX(var(--wiki-cosmos-mid-radius)) scale(1);
+  }
+
+  68% {
+    opacity: 0.8;
+    transform: translate(-50%, -50%) rotate(calc(var(--wiki-cosmos-angle) - var(--wiki-cosmos-drift))) translateX(var(--wiki-cosmos-inner-radius)) scale(0.64);
+  }
+
+  86% {
+    opacity: 0.18;
+    transform: translate(-50%, -50%) rotate(var(--wiki-cosmos-angle)) translateX(18px) scale(0.24);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--wiki-cosmos-angle)) translateX(2px) scale(0.04);
+  }
+}
+
+@keyframes wiki-brand-loader-cosmos-breathe {
+  0%,
+  100% {
+    opacity: 0.54;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+
+  50% {
+    opacity: 0.82;
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+}
+
+@keyframes wiki-brand-loader-cosmos-horizon {
+  0%,
+  100% {
+    opacity: 0.38;
+    transform: translate(-50%, -50%) scale(0.88);
+  }
+
+  50% {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-brand-loader-avatar,
+  .wiki-brand-loader-progress-ring,
+  .wiki-brand-loader-energy-field,
+  .wiki-brand-loader-energy-core,
+  .wiki-brand-loader-energy-particles span,
+  .wiki-brand-loader-cosmos-ambient,
+  .wiki-brand-loader-cosmos-horizon,
+  .wiki-brand-loader-cosmos-particles span {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+
+  .wiki-brand-loader-energy-particles span {
+    opacity: 0.16;
+    transform: translate(-50%, -50%) rotate(var(--wiki-loader-angle)) translateX(72px) scale(0.7);
+  }
+
+  .wiki-brand-loader-cosmos-particles span {
+    opacity: 0.14;
+    transform: translate(-50%, -50%) rotate(var(--wiki-cosmos-angle)) translateX(var(--wiki-cosmos-radius)) scale(0.7);
+  }
+}
+
+.wiki-app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wiki-app-brand > span {
+  display: grid;
+  gap: 3px;
+}
+
+.wiki-app-brand strong {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.wiki-app-brand small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.wiki-app-brand small {
+  color: var(--text-soft);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.wiki-app-avatar {
+  flex: 0 0 auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  object-fit: cover;
+  box-shadow: 0 0 0 7px rgba(46, 168, 232, 0.07);
+}
+
+.wiki-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.wiki-field {
+  display: grid;
+  gap: 8px;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.wiki-field small {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.wiki-field input,
+.wiki-field select,
+.wiki-field textarea,
+.wiki-search-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  outline: none;
+  background: var(--field-surface);
+  color: var(--text);
+  font-size: 14px;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.wiki-field textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.wiki-field select option {
+  background: var(--surface);
+}
+
+.wiki-field input:focus,
+.wiki-field select:focus,
+.wiki-field textarea:focus,
+.wiki-search-field:focus-within {
+  border-color: var(--accent-line);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.wiki-primary-button,
+.wiki-secondary-button,
+.wiki-ghost-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.wiki-primary-button,
+.wiki-secondary-button {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--accent-line);
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wiki-primary-button {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.wiki-primary-button:hover:not(:disabled),
+.wiki-secondary-button:hover,
+.wiki-ghost-button:hover {
+  transform: translateY(-1px);
+}
+
+.wiki-primary-button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.wiki-secondary-button {
+  border-color: var(--line-strong);
+  background: rgba(13, 21, 28, 0.75);
+  color: var(--text);
+}
+
+.wiki-secondary-button:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.wiki-primary-button:disabled,
+.wiki-secondary-button:disabled,
+.wiki-ghost-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.wiki-form-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.wiki-app-shell {
+  min-height: 100dvh;
+}
+
+.wiki-app-topbar {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0 clamp(20px, 4vw, 58px);
+  border-bottom: 1px solid var(--line);
+  background: var(--glass-surface);
+  backdrop-filter: blur(15px);
+}
+
+.wiki-app-avatar {
+  width: 52px;
+  height: 52px;
+}
+
+.wiki-app-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.wiki-role-badge {
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wiki-role-admin {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.wiki-ghost-button {
+  min-height: 46px;
+  margin-left: 10px;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 18px;
+  font-weight: 700;
+}

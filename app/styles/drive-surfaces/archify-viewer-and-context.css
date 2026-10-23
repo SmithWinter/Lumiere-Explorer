@@ -1,0 +1,570 @@
+/* Full Archify workflow viewer */
+.archify-page {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #05080b;
+}
+
+.archify-page-embedded {
+  min-height: 100%;
+  height: 100%;
+}
+
+.archify-page-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  padding: 0;
+  isolation: isolate;
+}
+
+.archify-page-loading > .wiki-brand-loader,
+.archify-page-loading > .archify-reader-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+.archify-page-loading > .wiki-brand-loader {
+  display: grid;
+  justify-items: center;
+}
+
+.archify-frame {
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  border: 0;
+  background: #05080b;
+}
+
+.archify-frame-embedded {
+  height: 100%;
+  min-height: 0;
+}
+/* Floating context for a diagram viewer. The path is scrollable so deeply
+   nested categories remain readable without covering the canvas. */
+.archify-context-sidebar {
+  position: fixed;
+  top: 24px;
+  bottom: 24px;
+  left: 24px;
+  z-index: 20;
+  display: flex;
+  width: min(310px, calc(100vw - 48px));
+  max-height: calc(100dvh - 48px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  backdrop-filter: blur(18px);
+  pointer-events: none;
+  visibility: hidden;
+  transform: translateX(calc(-100% - 24px));
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 240ms;
+}
+
+.archify-context-sidebar.is-open {
+  pointer-events: auto;
+  visibility: visible;
+  transform: translateX(0);
+  transition-delay: 0s;
+}
+
+.archify-context-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.archify-context-kicker {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.archify-context-close {
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.archify-context-close {
+  display: none;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+}
+
+.archify-context-close:hover,
+.archify-context-close:focus-visible {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.archify-context-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 18px;
+  scrollbar-width: thin;
+}
+
+.archify-context-eyebrow,
+.archify-context-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.archify-context-body h2 {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: var(--font-size-h2);
+  letter-spacing: -0.06em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.archify-context-switcher {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  margin-top: 24px;
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+}
+
+.archify-context-switcher-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.archify-context-count {
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.archify-context-search {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 11px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--accent);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.archify-context-search:focus-within {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.archify-context-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-body);
+}
+
+.archify-context-search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.archify-context-flow-link {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--text-soft);
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.archify-context-flow-link:hover,
+.archify-context-flow-link:focus-visible,
+.archify-context-flow-link.is-current {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.archify-context-flow-link:hover {
+  transform: translateX(2px);
+}
+
+.archify-context-flow-link > svg:first-child {
+  color: var(--accent);
+}
+
+.archify-context-flow-link-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.archify-context-flow-link-copy strong,
+.archify-context-flow-link-copy small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.archify-context-flow-link-copy strong {
+  color: inherit;
+  font-size: var(--font-size-body);
+  line-height: 1.2;
+}
+
+.archify-context-flow-link-copy small {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.archify-context-flow-empty {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-body);
+  line-height: 1.35;
+}
+
+.archify-context-tree {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 3px;
+  margin: 10px 0 0;
+  overflow-y: auto;
+  padding: 0 3px 0 0;
+  scrollbar-width: thin;
+}
+
+.archify-context-tree,
+.archify-context-tree-group {
+  list-style: none;
+}
+
+.archify-context-tree-group {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 0 14px;
+  padding: 4px 0 4px 9px;
+  border-left: 1px solid var(--line);
+}
+
+.archify-context-tree-node {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.archify-context-tree-folder,
+.archify-context-flow-link {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  text-align: left;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.archify-context-tree-folder {
+  display: grid;
+  grid-template-columns: 18px 21px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding-top: 8px;
+  padding-right: 8px;
+  padding-bottom: 8px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+  font: inherit;
+}
+
+.archify-context-tree-folder:hover,
+.archify-context-tree-folder:focus-visible,
+.archify-context-tree-folder.is-current-branch {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.archify-context-tree-folder > svg {
+  color: var(--accent);
+}
+
+.archify-context-tree-caret {
+  display: grid;
+  min-height: 16px;
+  place-items: center;
+  color: var(--text-faint);
+}
+.archify-context-tree-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-body);
+  line-height: 1.25;
+}
+
+.archify-context-tree-flow-node {
+  min-width: 0;
+}
+
+.archify-context-tree-flow-node .archify-context-flow-link {
+  grid-template-columns: 21px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 40px;
+  padding-top: 8px;
+  padding-right: 8px;
+  padding-bottom: 8px;
+}
+
+.archify-context-tree-flow-node .archify-context-flow-link:hover {
+  transform: translateX(2px);
+}
+
+.archify-context-tree-flow-node .archify-context-flow-link > svg:first-child {
+  color: var(--text-muted);
+}
+
+.archify-context-tree-flow-node .archify-context-flow-link:hover > svg:first-child,
+.archify-context-tree-flow-node .archify-context-flow-link.is-current > svg:first-child {
+  color: var(--accent);
+}
+
+.archify-context-tree-flow-node .archify-context-flow-link.is-current {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.archify-context-tree-flow-node .archify-context-flow-link-copy small {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.archify-context-back {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: auto 18px 18px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-size: var(--font-size-body);
+  font-weight: 650;
+  transition: color 160ms ease, transform 160ms ease;
+}
+
+.archify-context-back:hover,
+.archify-context-back:focus-visible {
+  color: var(--accent-hover);
+  transform: translateX(3px);
+}
+
+.archify-context-trigger {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 21;
+  display: flex;
+  width: 16px;
+  min-height: 0;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: 0 10px 10px 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.archify-context-trigger-handle {
+  display: block;
+  width: 4px;
+  height: 72px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: width 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.archify-context-trigger:hover .archify-context-trigger-handle,
+.archify-context-trigger:focus-visible .archify-context-trigger-handle,
+.archify-context-trigger.is-open .archify-context-trigger-handle {
+  width: 6px;
+  background: var(--accent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.archify-context-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.archify-context-trigger-icon,
+.archify-context-trigger-label {
+  display: none;
+}
+
+.archify-reader-error {
+  display: grid;
+  width: min(100%, 640px);
+  gap: 16px;
+  padding: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.archify-reader-error-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.archify-reader-error h1,
+.archify-reader-error p {
+  margin: 0;
+}
+
+.archify-reader-error h1 {
+  font-size: var(--font-size-h1);
+}
+
+.archify-reader-error p {
+  color: var(--text-soft);
+  font-size: var(--font-size-body);
+}
+
+@media (max-width: 760px) {
+  .archify-context-sidebar {
+    top: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: min(320px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    transform: translateX(calc(-100% - 24px));
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 220ms;
+  }
+
+  .archify-context-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .archify-context-close {
+    display: inline-grid;
+  }
+
+  .archify-context-trigger {
+    position: fixed;
+    top: 16px;
+    right: auto;
+    bottom: auto;
+    left: 16px;
+    z-index: 21;
+    display: inline-flex;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 13px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--surface-soft);
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 650;
+    transition: opacity 160ms ease, transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .archify-context-trigger:hover,
+  .archify-context-trigger:focus-visible {
+    border-color: var(--accent-line);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .archify-context-trigger.is-open {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+
+  .archify-context-trigger-handle {
+    display: none;
+  }
+
+  .archify-context-trigger-icon,
+  .archify-context-trigger-label {
+    display: inline-block;
+  }
+
+  .archify-context-trigger-icon {
+    flex: 0 0 auto;
+  }
+
+  .archify-reader-error {
+    width: min(100%, 640px);
+    padding: 26px 22px;
+  }
+}
