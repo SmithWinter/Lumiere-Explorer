@@ -1,12 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import {
-  copyFile,
-  lstat,
   mkdir,
   mkdtemp,
   readdir,
   readFile,
-  rename,
   rm,
   stat,
   writeFile,
@@ -16,8 +13,6 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 import { wikiDataDirectory } from "../common/storage-path";
-import { isDocumentStorageKeySafe } from "../common/document-file";
-import type { DocumentType } from "../common/types";
 import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { DatabaseService } from "./database.service";
 import { ZipService } from "../wiki/zip.service";
@@ -32,7 +27,26 @@ import {
 import type { WorkspaceBackupSnapshot } from "./backup-types";
 import { BackupContractException } from "./backup-errors";
 import {
-  isRecord,
+  collectExtractedPayload,
+  copyWorkspaceDirectory,
+  copyWorkspaceFile,
+  normalizeRelativeFilePath,
+  resolvePayloadFile,
+  validateDocumentStorageKey,
+  validateStorageKey,
+  type WorkspaceBackupFile,
+} from "./backup-payload-files";
+import {
+  finishRestoreJournal,
+  isRestoreJournal,
+  renameEntry,
+  RESTORE_JOURNAL_VERSION,
+  restoreJournalPath,
+  rollbackRestoreJournal,
+  writeRestoreJournal,
+  type RestoreJournal,
+} from "./backup-restore-journal";
+import {
   isWorkspaceBackupManifest,
   parseWorkspaceSnapshot,
   pathsHasPrefix,
@@ -52,8 +66,6 @@ export const MAX_BACKUP_UPLOAD_BYTES = 512 * 1024 * 1024;
 
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const EXPORT_DOWNLOAD_TTL_MS = 2 * 60 * 1000;
-const RESTORE_JOURNAL_VERSION = 1;
-const RESTORE_JOURNAL_FILE_NAME = "restore-journal.json";
 
 type WorkspaceBackupArtifact = BackupArtifact & {
   encrypted: boolean;
@@ -62,13 +74,6 @@ type WorkspaceBackupArtifact = BackupArtifact & {
     flows: number;
     documents: number;
   };
-};
-
-type WorkspaceBackupFile = {
-  archivePath: string;
-  sourcePath: string;
-  sizeBytes: number;
-  sha256: string;
 };
 
 type StagedPreview = {
@@ -87,23 +92,6 @@ type StagedExport = {
   ownerId: string;
   expiresAt: string;
   artifact: WorkspaceBackupArtifact;
-};
-
-type RestoreJournal = {
-  version: typeof RESTORE_JOURNAL_VERSION;
-  phase: "prepared" | "current-moved" | "filesystem-swapped" | "db-committing" | "db-committed";
-  flowStorageDirectory: string;
-  rollbackDirectory: string;
-  importedDirectory: string;
-  operationDirectory: string;
-  snapshotPath: string;
-  currentEntries: string[];
-  importedEntries: string[];
-  documentStorageDirectory?: string;
-  documentRollbackDirectory?: string;
-  importedDocumentDirectory?: string;
-  documentCurrentEntries?: string[];
-  documentImportedEntries?: string[];
 };
 
 export type WorkspaceBackupRequest = {
@@ -398,7 +386,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         throw new BackupContractException("BACKUP_PREVIEW_EXPIRED", "Bản xem trước đã hết hạn. Vui lòng chọn lại tệp sao lưu.");
       }
 
-      const extracted = await this.collectExtractedPayload(preview.payloadDirectory);
+      const extracted = await collectExtractedPayload(preview.payloadDirectory);
       const validated = await this.validateWorkspacePayload(preview.payloadDirectory, extracted);
       const beforeSnapshot = this.database.getWorkspaceBackupSnapshot();
       const result = await this.applyWorkspaceRestore(validated.snapshot, request.ownerId, preview.payloadDirectory);
@@ -435,7 +423,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   }
 
   async recoverPendingRestore() {
-    const journalPath = this.restoreJournalPath();
+    const journalPath = restoreJournalPath();
     let journal: RestoreJournal;
     try {
       journal = JSON.parse(await readFile(journalPath, "utf8")) as RestoreJournal;
@@ -452,7 +440,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (journal.phase === "db-committed") {
-      await this.finishRestoreJournal(journal);
+      await finishRestoreJournal(journal);
       await rm(journalPath, { force: true });
       await this.cleanupOrphanedPreviews();
       return;
@@ -462,7 +450,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       try {
         const snapshot = JSON.parse(await readFile(journal.snapshotPath, "utf8")) as WorkspaceBackupSnapshot;
         if (this.database.workspaceMatchesSnapshot(snapshot)) {
-          await this.finishRestoreJournal({ ...journal, phase: "db-committed" });
+          await finishRestoreJournal({ ...journal, phase: "db-committed" });
           await rm(journalPath, { force: true });
           await this.cleanupOrphanedPreviews();
           return;
@@ -473,7 +461,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    await this.rollbackRestoreJournal(journal);
+    await rollbackRestoreJournal(journal);
     await rm(journalPath, { force: true });
     await this.cleanupOrphanedPreviews();
   }
@@ -493,10 +481,10 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     const sourceFlowDirectory = path.join(wikiDataDirectory(), "flows");
     const files: WorkspaceBackupFile[] = [];
     for (const flow of snapshot.flows) {
-      const storageKey = this.validateStorageKey(flow.storageKey);
+      const storageKey = validateStorageKey(flow.storageKey);
       const sourceArchivePath = path.join(sourceFlowDirectory, storageKey);
       const targetArchivePath = path.join(flowStorageDirectory, storageKey);
-      files.push(await this.copyWorkspaceFile(
+      files.push(await copyWorkspaceFile(
         sourceArchivePath,
         targetArchivePath,
         path.posix.join("storage", "flows", storageKey),
@@ -508,7 +496,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       }
       const sourceExtractedPath = path.join(sourceFlowDirectory, flow.id);
       const targetExtractedPath = path.join(flowStorageDirectory, flow.id);
-      const extractedFiles = await this.copyWorkspaceDirectory(
+      const extractedFiles = await copyWorkspaceDirectory(
         sourceExtractedPath,
         targetExtractedPath,
         path.posix.join("storage", "flows", flow.id),
@@ -525,8 +513,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     const sourceDocumentDirectory = path.join(wikiDataDirectory(), "documents");
     const files: WorkspaceBackupFile[] = [];
     for (const document of snapshot.documents) {
-      const storageKey = this.validateDocumentStorageKey(document.storageKey, document.documentType);
-      files.push(await this.copyWorkspaceFile(
+      const storageKey = validateDocumentStorageKey(document.storageKey, document.documentType);
+      files.push(await copyWorkspaceFile(
         path.join(sourceDocumentDirectory, storageKey),
         path.join(documentStorageDirectory, storageKey),
         path.posix.join("storage", "documents", storageKey),
@@ -547,7 +535,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       const storageDirectory = version.entityKind === "flow" ? flowStorageDirectory : documentStorageDirectory;
       const storageName = version.entityKind === "flow" ? "flows" : "documents";
       const archivePath = path.posix.join("storage", storageName, ".versions", version.id, path.basename(sourcePath));
-      files.push(await this.copyWorkspaceFile(
+      files.push(await copyWorkspaceFile(
         sourcePath,
         path.join(storageDirectory, ".versions", version.id, path.basename(sourcePath)),
         archivePath,
@@ -557,112 +545,11 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     return files;
   }
 
-  private async copyWorkspaceFile(
-    sourcePath: string,
-    targetPath: string,
-    archivePath: string,
-    expectedSizeBytes?: number,
-  ): Promise<WorkspaceBackupFile> {
-    const before = await lstat(sourcePath);
-    if (!before.isFile()) {
-          throw new BadRequestException(`Tệp active của File Archify không hợp lệ: ${archivePath}.`);
-    }
-    if (expectedSizeBytes !== undefined && before.size !== expectedSizeBytes) {
-          throw new ConflictException(`Tệp active của File Archify đã thay đổi: ${archivePath}.`);
-    }
-    await mkdir(path.dirname(targetPath), { recursive: true });
-    await copyFile(sourcePath, targetPath);
-    const after = await lstat(sourcePath);
-    if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) {
-          throw new ConflictException(`Tệp active của File Archify đã thay đổi trong lúc sao lưu: ${archivePath}.`);
-    }
-    const targetStats = await stat(targetPath);
-    if (targetStats.size !== before.size) {
-          throw new ConflictException(`Tệp active của File Archify không hoàn tất khi sao lưu: ${archivePath}.`);
-    }
-    return {
-      archivePath,
-      sourcePath: targetPath,
-      sizeBytes: targetStats.size,
-      sha256: await sha256File(targetPath),
-    };
-  }
-
-  private async copyWorkspaceDirectory(sourceDirectory: string, targetDirectory: string, archiveDirectory: string) {
-    const sourceStats = await lstat(sourceDirectory).catch(() => null);
-    if (!sourceStats?.isDirectory()) {
-          throw new ConflictException(`Thiếu Folder đã giải nén của File Archify ${archiveDirectory}.`);
-    }
-    const files: WorkspaceBackupFile[] = [];
-    const visit = async (source: string, target: string, relativeDirectory: string) => {
-      const entries = await readdir(source, { withFileTypes: true });
-      entries.sort((left, right) => left.name.localeCompare(right.name));
-      for (const entry of entries) {
-        const sourcePath = path.join(source, entry.name);
-        const targetPath = path.join(target, entry.name);
-        const relativePath = relativeDirectory ? path.posix.join(relativeDirectory, entry.name) : entry.name;
-        if (entry.isSymbolicLink()) {
-          throw new BadRequestException(`Storage chứa symbolic link không được hỗ trợ: ${relativePath}.`);
-        }
-        if (entry.isDirectory()) {
-          await visit(sourcePath, targetPath, relativePath);
-        } else if (entry.isFile()) {
-          files.push(await this.copyWorkspaceFile(
-            sourcePath,
-            targetPath,
-            path.posix.join("storage", "flows", archiveDirectory.replace("storage/flows/", ""), relativePath),
-          ));
-        } else {
-          throw new BadRequestException(`Storage chứa loại tệp không được hỗ trợ: ${relativePath}.`);
-        }
-      }
-    };
-    await mkdir(targetDirectory, { recursive: true });
-    await visit(sourceDirectory, targetDirectory, "");
-    return files;
-  }
-
   private assertSnapshotStillCurrent(originalSnapshot: WorkspaceBackupSnapshot) {
     const currentSnapshot = this.database.getWorkspaceBackupSnapshot();
     if (stableSnapshot(originalSnapshot) !== stableSnapshot(currentSnapshot)) {
       throw new ConflictException("Dữ liệu Lumiere Explorer đã thay đổi trong lúc tạo bản sao lưu. Vui lòng thử lại.");
     }
-  }
-
-  private async collectExtractedPayload(payloadDirectory: string) {
-    const paths = new Set<string>();
-    const sizes = new Map<string, number>();
-    const visit = async (directory: string, relativeDirectory: string) => {
-      const entries = await readdir(directory, { withFileTypes: true });
-      for (const entry of entries) {
-        const absolutePath = path.join(directory, entry.name);
-        const relativePath = relativeDirectory ? path.posix.join(relativeDirectory, entry.name) : entry.name;
-        if (entry.isSymbolicLink()) {
-          throw new BackupContractException("BACKUP_PREVIEW_INVALID", "Bản sao lưu chứa symbolic link không an toàn.");
-        }
-        if (entry.isDirectory()) {
-          await visit(absolutePath, relativePath);
-          continue;
-        }
-        if (!entry.isFile()) {
-          throw new BackupContractException("BACKUP_PREVIEW_INVALID", "Bản sao lưu chứa loại tệp không được hỗ trợ.");
-        }
-        const fileStats = await stat(absolutePath);
-        paths.add(relativePath);
-        sizes.set(relativePath, fileStats.size);
-      }
-    };
-    await visit(payloadDirectory, "");
-    if (!paths.has("manifest.json")) {
-      throw new BackupContractException("BACKUP_PREVIEW_INVALID", "Bản sao lưu thiếu manifest.json.");
-    }
-    let manifest: unknown;
-    try {
-      manifest = JSON.parse(await readFile(path.join(payloadDirectory, "manifest.json"), "utf8")) as unknown;
-    } catch {
-      throw new BackupContractException("BACKUP_PREVIEW_INVALID", "manifest.json của bản sao lưu không hợp lệ.");
-    }
-    return { manifest, paths, sizes };
   }
 
   private async validateWorkspacePayload(
@@ -687,7 +574,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       if (!/^[a-f0-9]{64}$/i.test(file.sha256)) {
         throw new BackupContractException("BACKUP_PREVIEW_INVALID", `manifest.json có checksum không hợp lệ: ${archivePath}.`);
       }
-      const actualDigest = await sha256File(this.resolvePayloadFile(payloadDirectory, archivePath));
+      const actualDigest = await sha256File(resolvePayloadFile(payloadDirectory, archivePath));
       if (actualDigest !== file.sha256.toLowerCase()) {
         throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Checksum của bản sao lưu không khớp: ${archivePath}.`);
       }
@@ -704,11 +591,11 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
 
     let snapshotValue: unknown;
     try {
-      const workspaceStats = await stat(this.resolvePayloadFile(payloadDirectory, "workspace.json"));
+      const workspaceStats = await stat(resolvePayloadFile(payloadDirectory, "workspace.json"));
       if (workspaceStats.size > MAX_MANIFEST_BYTES) {
         throw new Error("workspace too large");
       }
-      snapshotValue = JSON.parse(await readFile(this.resolvePayloadFile(payloadDirectory, "workspace.json"), "utf8")) as unknown;
+      snapshotValue = JSON.parse(await readFile(resolvePayloadFile(payloadDirectory, "workspace.json"), "utf8")) as unknown;
     } catch (error) {
       if (error instanceof BackupContractException) {
         throw error;
@@ -740,8 +627,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   ) {
     const flowIds = new Set(snapshot.flows.map((flow) => flow.id));
     const readyFlowIds = new Set(snapshot.flows.filter((flow) => flow.extractionStatus === "ready").map((flow) => flow.id));
-    const archiveKeys = new Set(snapshot.flows.map((flow) => this.validateStorageKey(flow.storageKey)));
-    const documentKeys = new Set(snapshot.documents.map((document) => this.validateDocumentStorageKey(document.storageKey, document.documentType)));
+    const archiveKeys = new Set(snapshot.flows.map((flow) => validateStorageKey(flow.storageKey)));
+    const documentKeys = new Set(snapshot.documents.map((document) => validateDocumentStorageKey(document.storageKey, document.documentType)));
     const versions = snapshot.versions ?? [];
     const versionById = new Map(versions.map((version) => [version.id, version]));
     const selectedEntityIds = new Set([
@@ -781,8 +668,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }
 
     for (const flow of snapshot.flows) {
-      const storageKey = this.validateStorageKey(flow.storageKey);
-      const archivePath = this.resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", storageKey));
+      const storageKey = validateStorageKey(flow.storageKey);
+      const archivePath = resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", storageKey));
       const archiveStats = await stat(archivePath).catch(() => null);
       if (!archiveStats?.isFile() || archiveStats.size !== flow.sizeBytes) {
           throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Bản sao lưu thiếu archive của File Archify ${flow.title}.`);
@@ -792,14 +679,14 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Metadata archive của File Archify ${flow.title} không khớp.`);
       }
       if (flow.extractionStatus === "ready") {
-        const extractedDirectory = this.resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", flow.id));
+        const extractedDirectory = resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", flow.id));
         const extractedStats = await stat(extractedDirectory).catch(() => null);
         if (!extractedStats?.isDirectory() || !pathsHasPrefix(paths, path.posix.join("storage", "flows", flow.id, ""))) {
           throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Bản sao lưu thiếu Folder giải nén của File Archify ${flow.title}.`);
         }
         if (flow.entrypointFile) {
-          const entrypoint = this.normalizeRelativeFilePath(flow.entrypointFile);
-          const entrypointPath = this.resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", flow.id, entrypoint));
+          const entrypoint = normalizeRelativeFilePath(flow.entrypointFile);
+          const entrypointPath = resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", flow.id, entrypoint));
           const entrypointStats = await stat(entrypointPath).catch(() => null);
           if (!entrypointStats?.isFile()) {
           throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Bản sao lưu thiếu entrypoint của File Archify ${flow.title}.`);
@@ -809,8 +696,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }
 
     for (const document of snapshot.documents) {
-      const storageKey = this.validateDocumentStorageKey(document.storageKey, document.documentType);
-      const documentPath = this.resolvePayloadFile(payloadDirectory, path.posix.join("storage", "documents", storageKey));
+      const storageKey = validateDocumentStorageKey(document.storageKey, document.documentType);
+      const documentPath = resolvePayloadFile(payloadDirectory, path.posix.join("storage", "documents", storageKey));
       const documentStats = await stat(documentPath).catch(() => null);
       if (!documentStats?.isFile() || documentStats.size !== document.sizeBytes) {
         throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Bản sao lưu thiếu File ${document.title}.`);
@@ -818,7 +705,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }
     for (const version of versions) {
       const storageName = version.entityKind === "flow" ? "flows" : "documents";
-      const archivePath = this.resolvePayloadFile(payloadDirectory, path.posix.join(
+      const archivePath = resolvePayloadFile(payloadDirectory, path.posix.join(
         "storage",
         storageName,
         ".versions",
@@ -830,37 +717,6 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         throw new BackupContractException("BACKUP_PREVIEW_INVALID", `Bản sao lưu thiếu payload phiên bản ${version.id}.`);
       }
     }
-  }
-
-  private resolvePayloadFile(payloadDirectory: string, archivePath: string) {
-    const normalized = normalizeArchivePath(archivePath);
-    const resolved = path.resolve(payloadDirectory, ...normalized.split("/"));
-    if (!resolved.startsWith(`${path.resolve(payloadDirectory)}${path.sep}`)) {
-      throw new BackupContractException("BACKUP_PREVIEW_INVALID", "Bản sao lưu chứa đường dẫn tệp không an toàn.");
-    }
-    return resolved;
-  }
-
-  private validateStorageKey(storageKey: string) {
-    if (!isSupportedFlowStorageKey(storageKey)) {
-      throw new BackupContractException("BACKUP_PREVIEW_INVALID", "storage_key của File Archify không hợp lệ.");
-    }
-    return storageKey;
-  }
-
-  private validateDocumentStorageKey(storageKey: string, documentType: DocumentType) {
-    if (!isDocumentStorageKeySafe(storageKey, documentType)) {
-      throw new BackupContractException("BACKUP_PREVIEW_INVALID", "storage_key của File không hợp lệ.");
-    }
-    return storageKey;
-  }
-
-  private normalizeRelativeFilePath(value: string) {
-    const normalized = path.posix.normalize(value.replaceAll("\\", "/"));
-    if (!value || value.includes("\0") || normalized === "." || normalized === ".." || normalized.startsWith("../") || normalized.startsWith("/")) {
-      throw new BackupContractException("BACKUP_PREVIEW_INVALID", "Đường dẫn entrypoint của File Archify không an toàn.");
-    }
-    return normalized;
   }
 
   private async applyWorkspaceRestore(
@@ -876,7 +732,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     const snapshotPath = path.join(operationDirectory, "workspace.json");
     const flowStorageDirectory = path.join(wikiDataDirectory(), "flows");
     const documentStorageDirectory = path.join(wikiDataDirectory(), "documents");
-    const journalPath = this.restoreJournalPath();
+    const journalPath = restoreJournalPath();
     const importedFlowDirectory = path.join(importedDirectory, "flows");
     const importedDocumentDirectory = path.join(importedDirectory, "documents");
     await mkdir(importedFlowDirectory, { recursive: true });
@@ -884,25 +740,25 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     await writeFile(snapshotPath, JSON.stringify(snapshot), { flag: "wx" });
 
     for (const flow of snapshot.flows) {
-      const storageKey = this.validateStorageKey(flow.storageKey);
-      await this.copyWorkspaceFile(
-        this.resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", storageKey)),
+      const storageKey = validateStorageKey(flow.storageKey);
+      await copyWorkspaceFile(
+        resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", storageKey)),
         path.join(importedFlowDirectory, storageKey),
         path.posix.join("storage", "flows", storageKey),
         flow.sizeBytes,
       );
       if (flow.extractionStatus === "ready") {
-        await this.copyWorkspaceDirectory(
-          this.resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", flow.id)),
+        await copyWorkspaceDirectory(
+          resolvePayloadFile(payloadDirectory, path.posix.join("storage", "flows", flow.id)),
           path.join(importedFlowDirectory, flow.id),
           path.posix.join("storage", "flows", flow.id),
         );
       }
     }
     for (const document of snapshot.documents) {
-      const storageKey = this.validateDocumentStorageKey(document.storageKey, document.documentType);
-      await this.copyWorkspaceFile(
-        this.resolvePayloadFile(payloadDirectory, path.posix.join("storage", "documents", storageKey)),
+      const storageKey = validateDocumentStorageKey(document.storageKey, document.documentType);
+      await copyWorkspaceFile(
+        resolvePayloadFile(payloadDirectory, path.posix.join("storage", "documents", storageKey)),
         path.join(importedDocumentDirectory, storageKey),
         path.posix.join("storage", "documents", storageKey),
         document.sizeBytes,
@@ -912,8 +768,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       const storageName = version.entityKind === "flow" ? "flows" : "documents";
       const storageDirectory = version.entityKind === "flow" ? importedFlowDirectory : importedDocumentDirectory;
       const fileName = path.basename(this.versionService.payloadPath(version));
-      await this.copyWorkspaceFile(
-        this.resolvePayloadFile(payloadDirectory, path.posix.join("storage", storageName, ".versions", version.id, fileName)),
+      await copyWorkspaceFile(
+        resolvePayloadFile(payloadDirectory, path.posix.join("storage", storageName, ".versions", version.id, fileName)),
         path.join(storageDirectory, ".versions", version.id, fileName),
         path.posix.join("storage", storageName, ".versions", version.id, fileName),
         version.sizeBytes,
@@ -953,7 +809,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       documentCurrentEntries,
       documentImportedEntries,
     };
-    await this.writeRestoreJournal(journal);
+    await writeRestoreJournal(journal);
 
     try {
       for (const entry of currentEntries) {
@@ -963,7 +819,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         await renameEntry(path.join(documentStorageDirectory, entry), path.join(documentRollbackDirectory, entry));
       }
       journal = { ...journal, phase: "current-moved" };
-      await this.writeRestoreJournal(journal);
+      await writeRestoreJournal(journal);
 
       for (const entry of importedEntries) {
         await renameEntry(path.join(importedFlowDirectory, entry), path.join(flowStorageDirectory, entry));
@@ -972,20 +828,20 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         await renameEntry(path.join(importedDocumentDirectory, entry), path.join(documentStorageDirectory, entry));
       }
       journal = { ...journal, phase: "filesystem-swapped" };
-      await this.writeRestoreJournal(journal);
+      await writeRestoreJournal(journal);
       journal = { ...journal, phase: "db-committing" };
-      await this.writeRestoreJournal(journal);
+      await writeRestoreJournal(journal);
       const summary = this.database.replaceWorkspace(snapshot, attributionUserId);
       journal = { ...journal, phase: "db-committed" };
-      await this.writeRestoreJournal(journal);
-      await this.finishRestoreJournal(journal);
+      await writeRestoreJournal(journal);
+      await finishRestoreJournal(journal);
       await rm(journalPath, { force: true });
       return summary;
     } catch (error) {
       if (journal.phase === "db-committing" && this.database.workspaceMatchesSnapshot(snapshot)) {
         journal = { ...journal, phase: "db-committed" };
-        await this.writeRestoreJournal(journal).catch(() => undefined);
-        await this.finishRestoreJournal(journal);
+        await writeRestoreJournal(journal).catch(() => undefined);
+        await finishRestoreJournal(journal);
         await rm(journalPath, { force: true }).catch(() => undefined);
         return {
           users: (this.database.db.prepare("SELECT COUNT(*) AS count FROM users").get() as { count: number }).count,
@@ -994,71 +850,10 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           documents: snapshot.documents.length,
         };
       }
-      await this.rollbackRestoreJournal(journal).catch(() => undefined);
+      await rollbackRestoreJournal(journal).catch(() => undefined);
       await rm(journalPath, { force: true }).catch(() => undefined);
       throw error;
     }
-  }
-
-  private restoreJournalPath() {
-    return path.join(wikiDataDirectory(), ".backup-imports", RESTORE_JOURNAL_FILE_NAME);
-  }
-
-  private async writeRestoreJournal(journal: RestoreJournal) {
-    const journalPath = this.restoreJournalPath();
-    await mkdir(path.dirname(journalPath), { recursive: true });
-    const temporaryPath = `${journalPath}.${randomUUID()}.tmp`;
-    await writeFile(temporaryPath, JSON.stringify(journal, null, 2), { flag: "wx" });
-    await rename(temporaryPath, journalPath);
-  }
-
-  private async finishRestoreJournal(journal: RestoreJournal) {
-    await rm(journal.operationDirectory, { recursive: true, force: true }).catch(() => undefined);
-  }
-
-  private async rollbackRestoreJournal(journal: RestoreJournal) {
-    const shouldRemoveImported = journal.phase === "current-moved"
-      || journal.phase === "filesystem-swapped"
-      || journal.phase === "db-committing";
-    if (shouldRemoveImported) {
-      for (const entry of journal.importedEntries) {
-        await rm(path.join(journal.flowStorageDirectory, entry), { recursive: true, force: true }).catch(() => undefined);
-      }
-    }
-
-    await mkdir(journal.flowStorageDirectory, { recursive: true });
-    for (const entry of journal.currentEntries) {
-      const source = path.join(journal.rollbackDirectory, entry);
-      const destination = path.join(journal.flowStorageDirectory, entry);
-      const sourceExists = await pathExists(source);
-      const destinationExists = await pathExists(destination);
-      if (sourceExists && !destinationExists) {
-        await renameEntry(source, destination);
-      } else if (sourceExists && destinationExists) {
-        await rm(source, { recursive: true, force: true });
-      }
-    }
-    if (journal.documentStorageDirectory && journal.documentRollbackDirectory) {
-      const documentImportedEntries = journal.documentImportedEntries ?? [];
-      if (shouldRemoveImported) {
-        for (const entry of documentImportedEntries) {
-          await rm(path.join(journal.documentStorageDirectory, entry), { recursive: true, force: true }).catch(() => undefined);
-        }
-      }
-      await mkdir(journal.documentStorageDirectory, { recursive: true });
-      for (const entry of journal.documentCurrentEntries ?? []) {
-        const source = path.join(journal.documentRollbackDirectory, entry);
-        const destination = path.join(journal.documentStorageDirectory, entry);
-        const sourceExists = await pathExists(source);
-        const destinationExists = await pathExists(destination);
-        if (sourceExists && !destinationExists) {
-          await renameEntry(source, destination);
-        } else if (sourceExists && destinationExists) {
-          await rm(source, { recursive: true, force: true });
-        }
-      }
-    }
-    await this.finishRestoreJournal(journal);
   }
 
   private async cleanupExpiredPreviews() {
@@ -1102,33 +897,3 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   }
 }
 
-async function renameEntry(source: string, destination: string) {
-  const parent = path.dirname(destination);
-  await mkdir(parent, { recursive: true });
-  await rename(source, destination);
-}
-
-async function pathExists(value: string) {
-  try {
-    await stat(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function isRestoreJournal(value: unknown): value is RestoreJournal {
-  return isRecord(value)
-    && value.version === RESTORE_JOURNAL_VERSION
-    && typeof value.phase === "string"
-    && ["prepared", "current-moved", "filesystem-swapped", "db-committing", "db-committed"].includes(value.phase)
-    && typeof value.flowStorageDirectory === "string"
-    && typeof value.rollbackDirectory === "string"
-    && typeof value.importedDirectory === "string"
-    && typeof value.operationDirectory === "string"
-    && typeof value.snapshotPath === "string"
-    && Array.isArray(value.currentEntries)
-    && value.currentEntries.every((entry) => typeof entry === "string")
-    && Array.isArray(value.importedEntries)
-    && value.importedEntries.every((entry) => typeof entry === "string");
-}
