@@ -64,6 +64,9 @@ jobs:
       - name: Backend tests
         run: pnpm --dir backend test
 
+      - name: Frontend unit tests
+        run: pnpm run test:unit
+
       - name: Production build
         run: pnpm run build:all
 

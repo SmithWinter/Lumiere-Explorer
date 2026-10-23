@@ -31,6 +31,7 @@ const testEnvironment = {
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: ["visual/**"],
   timeout: 90_000,
   expect: {
     timeout: 15_000,

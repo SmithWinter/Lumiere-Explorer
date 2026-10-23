@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "nest build",
-    "test": "npm run build && node --test dist/common/document-file.test.js dist/common/expensive-operation-gate.test.js dist/common/file-logger.test.js dist/common/proxy-settings.test.js dist/database/backup-file-name.test.js dist/database/backup-crypto.test.js dist/database/knowledge-core.test.js dist/database/knowledge-capabilities.integration.test.js dist/database/knowledge-capabilities.performance.test.js dist/audit/audit.service.test.js dist/wiki/search-index.dto.test.js dist/wiki/version.service.test.js dist/wiki/flow-file-name.test.js dist/wiki/flow-title.test.js dist/wiki/folder-upload.service.test.js dist/wiki/zip.service.test.js dist/auth/auth.service.test.js dist/auth/otp-rate-limiter.test.js dist/auth/otp-email-template.test.js dist/auth/otp-mailer.service.test.js dist/health/health.service.test.js",
+    "test": "npm run build && node --test \"dist/**/*.test.js\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main.js",
