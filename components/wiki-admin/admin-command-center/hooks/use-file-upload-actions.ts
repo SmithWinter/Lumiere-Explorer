@@ -3,10 +3,10 @@ import {
   type UnifiedUploadDetails,
   type UnifiedUploadResult,
 } from "@/components/wiki-admin/file-upload-command-modal";
-import { type UploadFlowDetails } from "@/components/wiki-admin/upload-flow-command";
 import { showWikiToast } from "@/lib/wiki-notifications";
 import type { UploadedFlow, WikiDocument } from "@/lib/wiki-types";
 import { classifyWikiUpload } from "@/lib/wiki-validation";
+import type { UploadFlowDetails } from "../types";
 
 /** Routes an uploaded file to the Archify or document upload by its type. */
 export function useFileUploadActions(uploads: {

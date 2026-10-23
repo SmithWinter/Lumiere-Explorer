@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { type FlowDetailsUpdate } from "@/components/wiki-admin/flow-details-modal";
-import { type UploadFlowDetails } from "@/components/wiki-admin/upload-flow-command";
 import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
 import { archifyUploadErrorMessage, wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
@@ -14,7 +13,7 @@ import {
 } from "@/lib/wiki-queries";
 import { flowTitleValidationMessage, flowUploadValidationMessage } from "@/lib/wiki-validation";
 import type { FlowUploadInspection, UploadedFlow } from "@/lib/wiki-types";
-import type { AdminActionContext } from "../types";
+import type { AdminActionContext, UploadFlowDetails } from "../types";
 
 /** Inspecting, uploading, replacing and renaming Archify files. */
 export function useFlowActions(context: AdminActionContext, selectedFlowId: string | undefined) {

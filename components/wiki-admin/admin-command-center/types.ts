@@ -36,3 +36,10 @@ export type AdminActionContext = {
   onCommandChange: (command: WikiAdminCommandRequest | null) => void;
   onSessionEnded: (message: string, tone?: WikiToastTone) => void;
 };
+
+/** Title, folder and file chosen for one Archify upload. */
+export type UploadFlowDetails = {
+  title: string;
+  categoryId: string | null;
+  file: File;
+};
