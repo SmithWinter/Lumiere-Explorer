@@ -1,32 +1,31 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { UserCircle } from "@phosphor-icons/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { apiRequest, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
+import { isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
-import { dismissWikiToasts, showWikiToast, type WikiToastTone } from "@/lib/wiki-notifications";
-import {
-  clearWikiQueryCache,
-  invalidateWikiSearchCache,
-  useWikiWorkspaceQuery,
-  wikiQueryKeys,
-} from "@/lib/wiki-queries";
-import type { WikiFolderDropManifest } from "@/lib/wiki-folder-drop";
-import { createWikiFilesDropManifest } from "@/lib/wiki-folder-drop";
-import type { FolderUploadProgress } from "@/lib/wiki-folder-upload";
+import { showWikiToast } from "@/lib/wiki-notifications";
+import { useWikiWorkspaceQuery } from "@/lib/wiki-queries";
 import { getPasteBlockedReason } from "@/lib/wiki-paste";
-import type { WikiReaderTarget, WikiTrashData, WikiUser } from "@/lib/wiki-types";
+import type { WikiReaderTarget, WikiUser } from "@/lib/wiki-types";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 import { AdminCommandCenter, type WikiAdminCommandRequest } from "@/components/wiki-admin/admin-command-center";
 import { DocumentReader } from "@/components/document-reader";
-import { WikiProfilePage } from "@/components/wiki-profile-page";
-import { MacDesktopShell, type MacDesktopCommand } from "@/components/wiki-mac-desktop";
 import { AuthCard } from "@/components/wiki-workspace/auth-card";
+import { useLogout } from "@/components/wiki-workspace/hooks/use-logout";
+import { WorkspaceErrorScreen, WorkspaceLoadingScreen } from "@/components/wiki-workspace/parts/workspace-status-screens";
+import { useAdminCommands } from "@/components/wiki-workspace/hooks/use-admin-commands";
+import { useDirectorySummary } from "@/components/wiki-workspace/hooks/use-directory-summary";
+import { useReturnToLogin } from "@/components/wiki-workspace/hooks/use-return-to-login";
+import { useSelectionPrune } from "@/components/wiki-workspace/hooks/use-selection-prune";
+import { useSessionBootstrap, type AuthStatus } from "@/components/wiki-workspace/hooks/use-session-bootstrap";
+import { useUploadDrop } from "@/components/wiki-workspace/hooks/use-upload-drop";
+import { useWorkspaceRefresh } from "@/components/wiki-workspace/hooks/use-workspace-refresh";
+import { WorkspaceDesktopView } from "@/components/wiki-workspace/parts/workspace-desktop-view";
+import { WorkspaceExplorerContent } from "@/components/wiki-workspace/parts/workspace-explorer-content";
+import { WorkspaceProfileView } from "@/components/wiki-workspace/parts/workspace-profile-view";
 import { useAdminDeepLink } from "@/components/wiki-workspace/hooks/use-admin-deep-link";
 import { useOtpLogin } from "@/components/wiki-workspace/hooks/use-otp-login";
 import { useSessionMonitor } from "@/components/wiki-workspace/hooks/use-session-monitor";
@@ -34,16 +33,8 @@ import { useWorkspaceClipboard } from "@/components/wiki-workspace/hooks/use-wor
 import { useWorkspaceDeletion } from "@/components/wiki-workspace/hooks/use-workspace-deletion";
 import { useWorkspaceSearch } from "@/components/wiki-workspace/hooks/use-workspace-search";
 import { WikiFlowDirectory } from "@/components/wiki-workspace/flow-directory";
-import { WikiTotpTool } from "@/components/wiki-totp-tool";
 import { UploadedFlowReader } from "@/components/uploaded-flow-reader";
 import { WikiConfirmModal, type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
-import {
-  WikiBrandLoader,
-} from "@/components/wiki-brand-loader";
-
-type AuthStatus = "loading" | "ready";
-
-
 
 type WikiWorkspaceProps = {
   mode?: "explorer" | "login" | "profile";
@@ -54,6 +45,7 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
   const queryClient = useQueryClient();
   const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
   const [session, setSession] = useState<WikiUser | null>(null);
+  const isAdmin = session?.role === "admin";
   const workspaceQuery = useWikiWorkspaceQuery(Boolean(session) && mode !== "login");
   const {
     email,
@@ -91,31 +83,22 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
   const setQuery = useWikiWorkspaceStore((state) => state.setQuery);
   const selectedCategoryId = useWikiWorkspaceStore((state) => state.selectedCategoryId);
   const navigateToCategory = useWikiWorkspaceStore((state) => state.navigateToCategory);
-  const setSelection = useWikiWorkspaceStore((state) => state.setSelection);
-  const clearSelection = useWikiWorkspaceStore((state) => state.clearSelection);
   const clipboard = useWikiWorkspaceStore((state) => state.clipboard);
-  const resetWorkspaceState = useWikiWorkspaceStore((state) => state.reset);
   const hasClipboardItems = Boolean(clipboard?.items.length);
   const getPasteBlockedReasonForDestination = (destinationCategoryId: string | null) =>
     data && hasClipboardItems && clipboard
       ? getPasteBlockedReason(data, clipboard, destinationCategoryId)
       : null;
 
-  const returnToLogin = useCallback((message = "", tone: WikiToastTone = "error") => {
-    dismissWikiToasts();
-    clearWikiQueryCache(queryClient);
-    resetWorkspaceState();
-    setSession(null);
-    setAdminCommand(null);
-    setSettingsOpen(false);
-    setReaderTarget(null);
-    setHasTrashItems(false);
-    setConfirmRequest(null);
-    resetOtp();
-    if (message) {
-      showWikiToast(message, tone);
-    }
-  }, [queryClient, resetOtp, resetWorkspaceState]);
+  const returnToLogin = useReturnToLogin({
+    setSession,
+    setAdminCommand,
+    setSettingsOpen,
+    setReaderTarget,
+    setHasTrashItems,
+    setConfirmRequest,
+    resetOtp,
+  });
 
   const readerOpenKey = readerTarget ? `${readerTarget.kind}:${readerTarget.id}` : null;
   const readerContent = readerTarget?.kind === "document"
@@ -124,55 +107,9 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
       ? <UploadedFlowReader flowId={readerTarget.id} embedded />
       : null;
 
-  const refreshWorkspace = useCallback(async () => {
-    try {
-      await queryClient.refetchQueries({ queryKey: wikiQueryKeys.workspace, exact: true, type: "active" });
-    } catch (error) {
-      if (isUnauthorizedError(error)) {
-        returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-      } else {
-        showWikiToast(wikiErrorMessage(error, "Không thể cập nhật danh sách tệp."));
-      }
-    }
-  }, [queryClient, returnToLogin]);
+  const { refreshWorkspace, refreshTrashState } = useWorkspaceRefresh({ session, isAdmin, mode, returnToLogin, setHasTrashItems });
 
-  useEffect(() => {
-    let cancelled = false;
-    const requestController = new AbortController();
-
-    void (async () => {
-      try {
-        const result = await apiRequest<{ user: WikiUser | null }>("/auth/session", { signal: requestController.signal });
-        if (cancelled) {
-          return;
-        }
-        if (result.user) {
-          if (!cancelled) {
-            setSession(result.user);
-          }
-        } else {
-          setSession(null);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          if (isUnauthorizedError(error)) {
-            returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-          } else {
-            showWikiToast(wikiErrorMessage(error, "Không thể kiểm tra phiên đăng nhập."));
-          }
-        }
-      } finally {
-        if (!cancelled) {
-          setAuthStatus("ready");
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      requestController.abort();
-    };
-  }, [returnToLogin]);
+  useSessionBootstrap({ mode, authStatus, session, setAuthStatus, setSession, returnToLogin });
 
   useEffect(() => {
     if (!workspaceQuery.error) {
@@ -187,83 +124,14 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
 
   useSessionMonitor({ session, returnToLogin, refreshWorkspace });
 
-  useEffect(() => {
-    if (authStatus !== "ready") {
-      return;
-    }
-
-    if (mode === "login" && session) {
-      router.replace("/explorer");
-    }
-  }, [authStatus, mode, router, session]);
-
   const { normalizedQuery, searchResults, searchQuery, searchItems, nextSearchPage } = useWorkspaceSearch({
     query,
     data,
     enabled: Boolean(session) && mode === "explorer",
   });
-  const visibleUploadedFlows = useMemo(() => {
-    if (!data) {
-      return [];
-    }
-    return data.flows.filter((flow) => flow.categoryId === selectedCategoryId);
-  }, [data, selectedCategoryId]);
-  const visibleDocuments = useMemo(() => {
-    if (!data) {
-      return [];
-    }
-    return data.documents.filter((document) => document.categoryId === selectedCategoryId);
-  }, [data, selectedCategoryId]);
+  const directorySummary = useDirectorySummary({ data, selectedCategoryId, normalizedQuery, searchResults, searchQuery });
 
-  const searchFlowCount = searchResults.filter((result) => result.kind === "flow").length;
-  const searchDocumentCount = searchResults.filter((result) => result.kind === "document").length;
-  const searchTotal = searchQuery.data?.total ?? searchResults.length;
-  const directorySummary = normalizedQuery
-    ? `${searchTotal} kết quả theo tên tệp · ${searchFlowCount + searchDocumentCount} tệp`
-    : `${visibleUploadedFlows.length + visibleDocuments.length} tệp · ${data?.categories.length ?? 0} thư mục`;
-
-  const isAdmin = session?.role === "admin";
-
-  const refreshTrashState = useCallback(async () => {
-    if (!session || !isAdmin || mode !== "explorer") {
-      setHasTrashItems(false);
-      return;
-    }
-
-    try {
-      const trash = await apiRequest<WikiTrashData>("/wiki/trash");
-      setHasTrashItems(trash.categories.length + trash.flows.length + trash.documents.length > 0);
-    } catch (error) {
-      if (isUnauthorizedError(error)) {
-        returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-      }
-    }
-  }, [isAdmin, mode, returnToLogin, session]);
-
-  useEffect(() => {
-    void refreshTrashState();
-  }, [refreshTrashState]);
-
-  const handleSelectCategory = (categoryId: string | null) => {
-    navigateToCategory(categoryId);
-  };
-
-  useEffect(() => {
-    if (!data) {
-      clearSelection();
-      return;
-    }
-    const available = new Set([
-      ...data.categories.map((category) => "category:" + category.id),
-      ...data.flows.map((flow) => "flow:" + flow.id),
-      ...data.documents.map((document) => "document:" + document.id),
-    ]);
-    const currentSelection = useWikiWorkspaceStore.getState().selection;
-    const nextSelection = currentSelection.filter((item) => available.has(item.kind + ":" + item.id));
-    if (nextSelection.length !== currentSelection.length) {
-      setSelection(nextSelection);
-    }
-  }, [clearSelection, data, setSelection]);
+  useSelectionPrune(data);
 
   const { handleCopySelection, handleCutSelection, handlePaste } = useWorkspaceClipboard({
     data,
@@ -285,99 +153,27 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     returnToLogin,
   });
 
-
   useAdminDeepLink({ session, data, isAdmin, onCommand: setAdminCommand });
 
-  const handleAdminCommand = (command: WikiAdminCommandRequest) => {
-    if (isAdmin) {
-      setAdminCommand(command);
-    }
-  };
+  const { handleAdminCommand, handleDesktopCommand, isSettingsCommand } = useAdminCommands({
+    isAdmin,
+    adminCommand,
+    setAdminCommand,
+    refreshTrashState,
+  });
 
-  const handleOpenTrash = () => {
-    if (isAdmin) {
-      setAdminCommand({ type: "trash" });
-      void refreshTrashState();
-    }
-  };
+  const { handleDocumentFileDrop, handleFolderDrop, handleFolderUploadCompleted } = useUploadDrop({
+    isAdmin,
+    setAdminCommand,
+    refreshWorkspace,
+  });
 
-  const handleDesktopCommand = (command: MacDesktopCommand) => {
-    if (command === "trash") {
-      handleOpenTrash();
-    } else {
-      setAdminCommand(null);
-    }
-  };
-
-  const isSettingsCommand = adminCommand?.type === "users"
-    || adminCommand?.type === "backup"
-    || adminCommand?.type === "restore"
-    || adminCommand?.type === "audit";
-
-  const handleDocumentFileDrop = (files: File[], categoryId: string | null) => {
-    if (!isAdmin) {
-      return;
-    }
-
-    const hasRelativePath = files.some((file) => Boolean((file as File & { webkitRelativePath?: string }).webkitRelativePath));
-    if (files.length === 1 && !hasRelativePath) {
-      setAdminCommand({ type: "upload-file", categoryId, file: files[0] });
-      return;
-    }
-
-    handleFolderDrop(createWikiFilesDropManifest(files), categoryId);
-  };
-
-  const handleFolderDrop = (manifest: WikiFolderDropManifest, categoryId: string | null) => {
-    if (!isAdmin) {
-      return;
-    }
-    if (manifest.errors.some((error) => /vượt quá|giới hạn/.test(error))) {
-      showWikiToast(manifest.errors.join(" "), "warning");
-      return;
-    }
-    const eligibleCount = manifest.entries.filter((entry) => entry.status === "eligible").length;
-    if (eligibleCount === 0) {
-      showWikiToast(
-        manifest.errors[0] ?? "Thư mục không có tệp .archify, PDF, Markdown hoặc hình ảnh PNG/JPEG/GIF/WebP hợp lệ để tải lên.",
-        "warning",
-      );
-      return;
-    }
-    setAdminCommand({ type: "upload-file", categoryId, manifest });
-  };
-
-  const handleFolderUploadCompleted = useCallback((progress: FolderUploadProgress) => {
-    void refreshWorkspace();
-    void invalidateWikiSearchCache(queryClient);
-    if (progress.status === "completed") {
-      showWikiToast("Đã lưu toàn bộ tệp hợp lệ trong thư mục.", "success");
-    } else if (progress.status === "completed_with_errors") {
-      showWikiToast("Đã tải thư mục lên. Hãy xem lại các tệp bị bỏ qua hoặc thất bại.", "warning");
-    } else {
-      showWikiToast("Việc tải thư mục lên kết thúc trước khi lưu được tệp hợp lệ.", "warning");
-    }
-  }, [queryClient, refreshWorkspace]);
-
-  const handleLogout = async () => {
-    dismissWikiToasts();
-    try {
-      await apiRequest<{ ok: true }>("/auth/logout", { method: "POST" });
-      returnToLogin();
-      setEmail("");
-      showWikiToast("Bạn đã đăng xuất khỏi Lumiere Explorer.", "success");
-    } catch (error) {
-      showWikiToast(wikiErrorMessage(error, "Không thể đăng xuất khỏi Lumiere Explorer."));
-    }
-  };
+  const handleLogout = useLogout({ returnToLogin, setEmail });
 
   const renderContent = () => {
     const workspaceNeedsInitialLoad = mode !== "login" && Boolean(session) && workspaceQuery.isPending && !data;
     if (authStatus === "loading" || workspaceNeedsInitialLoad || (mode === "login" && Boolean(session))) {
-      const label = authStatus === "loading"
-        ? "Đang mở Lumiere Explorer..."
-        : "Đang tải dữ liệu Lumiere Explorer...";
-      return <div className="wiki-loading-screen"><WikiBrandLoader label={label} /></div>;
+      return <WorkspaceLoadingScreen label={authStatus === "loading" ? "Đang mở Lumiere Explorer..." : "Đang tải dữ liệu Lumiere Explorer..."} />;
     }
 
     if (!session) {
@@ -399,143 +195,83 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     }
 
     if (workspaceQuery.isError && !data) {
-      return (
-        <div className="wiki-loading-screen">
-          <p>Không thể tải dữ liệu Lumiere Explorer.</p>
-          <button className="wiki-primary-button" type="button" onClick={() => void refreshWorkspace()}>Thử lại</button>
-        </div>
-      );
+      return <WorkspaceErrorScreen onRetry={() => void refreshWorkspace()} />;
     }
 
     return (
       <div className={`wiki-app-shell${mode === "explorer" ? " wiki-app-shell-desktop" : ""}`}>
         {mode === "profile" ? (
-          <>
-            <header className="wiki-app-topbar">
-              <Link className="wiki-app-brand" href="/explorer" aria-label="Lumiere Explorer">
-                <Image className="wiki-app-avatar" src="/lumiere-explorer-icon.png" alt="Lumiere Explorer" width={52} height={52} priority />
-                <span><strong>Lumiere</strong><small>Explorer</small></span>
-              </Link>
-              <div className="wiki-app-user">
-                <Link
-                  className="wiki-profile-trigger"
-                  href="/profile"
-                  aria-label={`Mở hồ sơ người dùng ${session.displayName}`}
-                >
-                  <span className="wiki-profile-trigger-copy">
-                    <strong>{session.displayName}</strong>
-                  </span>
-                  {session.avatarUrl ? <img className="wiki-profile-trigger-avatar" src={apiUrl(session.avatarUrl)} alt="" /> : <UserCircle size={28} weight="duotone" aria-hidden="true" />}
-                </Link>
-              </div>
-            </header>
-            <WikiProfilePage
-              data={data!}
-              session={session}
-              isAdmin={isAdmin}
-              adminCommand={adminCommand}
-              onAdminCommand={handleAdminCommand}
-              onAdminCommandChange={setAdminCommand}
-              onSessionChange={setSession}
-              onSessionEnded={returnToLogin}
-              onLogout={() => void handleLogout()}
-            />
-          </>
-        ) : (
-          <MacDesktopShell
+          <WorkspaceProfileView
+            data={data!}
             session={session}
             isAdmin={isAdmin}
-            hasTrashItems={hasTrashItems}
-            activeCommand={adminCommand?.type === "trash" ? "trash" : "finder"}
-            onOpenCommand={handleDesktopCommand}
+            adminCommand={adminCommand}
+            onAdminCommand={handleAdminCommand}
+            onAdminCommandChange={setAdminCommand}
+            onSessionChange={setSession}
+            onSessionEnded={returnToLogin}
             onLogout={() => void handleLogout()}
-            onSettingsOpenChange={(open) => {
-              setSettingsOpen(open);
-              if (!open) {
-                setAdminCommand((current) => isSettingsCommand ? null : current);
-              }
-            }}
-            settings={
-              <WikiProfilePage
-                data={data!}
-                session={session}
-                isAdmin={isAdmin}
-                presentation="settings"
-                adminCommand={adminCommand}
-                onAdminCommand={handleAdminCommand}
-                onAdminCommandChange={setAdminCommand}
-                onSessionChange={setSession}
-                onSessionEnded={returnToLogin}
-                onLogout={() => void handleLogout()}
-              />
-            }
-            reader={readerContent}
+          />
+        ) : (
+          <WorkspaceDesktopView
+            session={session}
+            data={data!}
+            isAdmin={isAdmin}
+            hasTrashItems={hasTrashItems}
+            adminCommand={adminCommand}
+            setAdminCommand={setAdminCommand}
+            setSession={setSession}
+            returnToLogin={returnToLogin}
+            setSettingsOpen={setSettingsOpen}
+            isSettingsCommand={isSettingsCommand}
+            onAdminCommand={handleAdminCommand}
+            onDesktopCommand={handleDesktopCommand}
+            onLogout={() => void handleLogout()}
+            readerContent={readerContent}
             readerOpenKey={readerOpenKey}
-            onReaderClose={() => setReaderTarget(null)}
-            onReaderEmptyClick={() => showWikiToast("Chưa có tệp nào đang mở. Hãy chọn một tệp trong Tệp để mở trong Trình đọc file.", "info")}
-            totp={<WikiTotpTool key={totpOpenKey} />}
-            onTotpOpenChange={(open) => {
-              if (!open) {
-                // Remount on next open so any in-memory secret/code is discarded.
-                setTotpOpenKey((key) => key + 1);
-              }
-            }}
+            setReaderTarget={setReaderTarget}
+            totpOpenKey={totpOpenKey}
+            setTotpOpenKey={setTotpOpenKey}
           >
-            <div className="mac-finder-content">
-              <div className="wiki-tree-home-layout">
-                <main className="wiki-app-main">
-              {adminCommand?.type === "trash" ? (
-                <>
-                  <section className="wiki-explorer-tool-content" aria-label="Nội dung Thùng rác">
-                    <AdminCommandCenter
-                      data={data!}
-                      session={session}
-                      command={adminCommand}
-                      onCommandChange={setAdminCommand}
-                      onSessionEnded={returnToLogin}
-                      onFolderUploadCompleted={handleFolderUploadCompleted}
-                      onTrashStateChange={setHasTrashItems}
-                      presentation="page"
-                    />
-                  </section>
-                </>
-              ) : (
-                <>
-                  <section className="wiki-content-section" aria-labelledby="directory-title">
-                    <WikiFlowDirectory
-                      categories={data?.categories ?? []}
-                      uploadedFlows={data?.flows ?? []}
-                      documents={data?.documents ?? []}
-                      query={query}
-                      directorySummary={directorySummary}
-                      onQueryChange={setQuery}
-                      searchResults={searchResults}
-                      searchLoading={Boolean(normalizedQuery) && (searchQuery.isLoading || searchQuery.isFetching)}
-                      searchError={searchQuery.error ? wikiErrorMessage(searchQuery.error, "Không thể tìm theo tên file.") : null}
-                      searchHasMore={Boolean(searchQuery.data && searchItems.length < searchQuery.data.total)}
-                      onSearchPageNext={nextSearchPage}
-                      isAdmin={isAdmin}
-                      onSelectCategory={handleSelectCategory}
-                      onAdminCommand={handleAdminCommand}
-                      onFilesDrop={handleDocumentFileDrop}
-                      onFolderDrop={handleFolderDrop}
-                      onDeleteCategory={handleDeleteCategory}
-                      onDeleteFlow={handleDeleteFlow}
-                      onDeleteDocument={handleDeleteDocument}
-                      onCopySelection={handleCopySelection}
-                      onCutSelection={handleCutSelection}
-                      onPaste={(destinationCategoryId) => void handlePaste(destinationCategoryId)}
-                      pasteBlockedReasonForDestination={getPasteBlockedReasonForDestination}
-                      onDeleteSelection={handleDeleteSelection}
-                      onOpenReader={setReaderTarget}
-                    />
-                  </section>
-                </>
-              )}
-                </main>
-              </div>
-            </div>
-          </MacDesktopShell>
+            <WorkspaceExplorerContent
+              data={data!}
+              session={session}
+              adminCommand={adminCommand}
+              setAdminCommand={setAdminCommand}
+              returnToLogin={returnToLogin}
+              onFolderUploadCompleted={handleFolderUploadCompleted}
+              setHasTrashItems={setHasTrashItems}
+              directory={
+                <WikiFlowDirectory
+                  categories={data?.categories ?? []}
+                  uploadedFlows={data?.flows ?? []}
+                  documents={data?.documents ?? []}
+                  query={query}
+                  directorySummary={directorySummary}
+                  onQueryChange={setQuery}
+                  searchResults={searchResults}
+                  searchLoading={Boolean(normalizedQuery) && (searchQuery.isLoading || searchQuery.isFetching)}
+                  searchError={searchQuery.error ? wikiErrorMessage(searchQuery.error, "Không thể tìm theo tên file.") : null}
+                  searchHasMore={Boolean(searchQuery.data && searchItems.length < searchQuery.data.total)}
+                  onSearchPageNext={nextSearchPage}
+                  isAdmin={isAdmin}
+                  onSelectCategory={navigateToCategory}
+                  onAdminCommand={handleAdminCommand}
+                  onFilesDrop={handleDocumentFileDrop}
+                  onFolderDrop={handleFolderDrop}
+                  onDeleteCategory={handleDeleteCategory}
+                  onDeleteFlow={handleDeleteFlow}
+                  onDeleteDocument={handleDeleteDocument}
+                  onCopySelection={handleCopySelection}
+                  onCutSelection={handleCutSelection}
+                  onPaste={(destinationCategoryId) => void handlePaste(destinationCategoryId)}
+                  pasteBlockedReasonForDestination={getPasteBlockedReasonForDestination}
+                  onDeleteSelection={handleDeleteSelection}
+                  onOpenReader={setReaderTarget}
+                />
+              }
+            />
+          </WorkspaceDesktopView>
         )}
 
         {isAdmin && data && mode !== "profile" && adminCommand?.type !== "trash" && !(settingsOpen && isSettingsCommand) ? (
