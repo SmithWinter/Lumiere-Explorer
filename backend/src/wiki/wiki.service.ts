@@ -28,7 +28,7 @@ import { WikiTrashSnapshot } from "./shared/wiki-records";
 
 export { MAX_MARKDOWN_DOCUMENT_BYTES } from "./uploads/upload-limits";
 export type { WikiTrashSnapshot } from "./shared/wiki-records";
-export { MAX_DOCUMENT_UPLOAD_BYTES } from "./files/documents/document-files";
+export { MAX_DOCUMENT_UPLOAD_BYTES } from "./files/documents/document-files.shared";
 
 @Injectable()
 export class WikiService {

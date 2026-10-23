@@ -1,8 +1,8 @@
 import type { WikiContext } from "../shared/wiki-context";
 import type { FolderDomain } from "../folders/folder-domain";
 import { DocumentFiles } from "./documents/document-files";
-import { ArchifyFiles } from "./archify/archify-files";
-import { ArchifyLifecycle } from "./archify/archify-lifecycle";
+import { ArchifyFiles } from "./archify/manage/archify-files";
+import { ArchifyLifecycle } from "./archify/lifecycle/archify-lifecycle";
 
 /**
  * The two kinds of File: Markdown, PDF and image documents, and Archify packages.
