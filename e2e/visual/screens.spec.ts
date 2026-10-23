@@ -27,11 +27,23 @@ function dynamicRegions(page: Page): Locator[] {
   ];
 }
 
-async function shot(page: Page, name: string, extraMask: Locator[] = []) {
+const HIDE_TOASTS_STYLE = path.resolve("e2e/visual/hide-toasts.css");
+
+async function shot(page: Page, name: string, extraMask: Locator[] = [], options: { showToasts?: boolean } = {}) {
+  // Focusing off-screen inputs (the hidden file picker) can scroll an overflow:hidden
+  // container, which users cannot do themselves. Reset those so shots are reproducible.
+  await page.evaluate(() => {
+    for (const element of [document.documentElement, ...document.querySelectorAll<HTMLElement>("body, body *")]) {
+      const style = getComputedStyle(element);
+      if (style.overflowX === "hidden" && element.scrollLeft !== 0) element.scrollLeft = 0;
+      if (style.overflowY === "hidden" && element.scrollTop !== 0) element.scrollTop = 0;
+    }
+  });
   await expect(page).toHaveScreenshot(`${name}.png`, {
     animations: "disabled",
     maxDiffPixelRatio: 0.001,
     mask: [...dynamicRegions(page), ...extraMask],
+    stylePath: options.showToasts ? undefined : HIDE_TOASTS_STYLE,
   });
 }
 
@@ -213,7 +225,7 @@ test.describe("visual screens", () => {
     await page.getByRole("button", { name: "Chuyển vào Thùng rác", exact: true }).click();
     const toast = page.locator("[data-sonner-toast]").first();
     await expect(toast).toBeVisible();
-    await shot(page, "toast-1-deleted");
+    await shot(page, "toast-1-deleted", [], { showToasts: true });
     await expect(subfolderRow).toHaveCount(0);
 
     await page.getByRole("button", { name: "Thùng rác", exact: true }).click();

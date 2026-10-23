@@ -1,0 +1,4 @@
+/* Toasts expire on their own timer, so most screenshots hide them. */
+[data-sonner-toaster] {
+  visibility: hidden !important;
+}
