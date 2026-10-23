@@ -8,7 +8,7 @@ import type { WikiApiData, WikiCategory, WikiDocument, WikiSelectionItem } from 
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 import {
   CategoryDeleteConfirmationDetails,
-} from "@/components/wiki-workspace/category-delete-confirmation-details";
+} from "@/components/wiki-workspace/confirmations/category-delete-confirmation-details";
 import { type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
 
 type UseWorkspaceDeletionOptions = {

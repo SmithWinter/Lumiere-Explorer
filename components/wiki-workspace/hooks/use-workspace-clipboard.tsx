@@ -7,7 +7,7 @@ import { invalidateWikiSearchCache, invalidateWikiWorkspaceCache, wikiQueryKeys 
 import { getPasteBlockedReason, getPastePreviewEntries } from "@/lib/wiki-paste";
 import type { WikiApiData, WikiClipboardState } from "@/lib/wiki-types";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
-import { PasteConfirmationDetails } from "@/components/wiki-workspace/paste-confirmation-details";
+import { PasteConfirmationDetails } from "@/components/wiki-workspace/confirmations/paste-confirmation-details";
 import { type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
 
 type UseWorkspaceClipboardOptions = {
