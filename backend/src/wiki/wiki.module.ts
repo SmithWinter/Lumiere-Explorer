@@ -5,7 +5,13 @@ import { AuditModule } from "../audit/audit.module";
 import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { DatabaseModule } from "../database/database.module";
 import { BackupService } from "../database/backup/backup.service";
-import { WikiController } from "./wiki.controller";
+import { WikiArchifyController } from "./controllers/wiki-archify.controller";
+import { WikiBackupController } from "./controllers/wiki-backup.controller";
+import { WikiDocumentsController } from "./controllers/wiki-documents.controller";
+import { WikiFoldersController } from "./controllers/wiki-folders.controller";
+import { WikiPasteController } from "./controllers/wiki-paste.controller";
+import { WikiTrashController } from "./controllers/wiki-trash.controller";
+import { WikiWorkspaceController } from "./controllers/wiki-workspace.controller";
 import { WikiService } from "./wiki.service";
 import { ZipService } from "./zip/zip.service";
 import { FolderUploadController } from "./uploads/folder-upload.controller";
@@ -15,7 +21,16 @@ import { VersionService } from "./versions/version.service";
 
 @Module({
   imports: [AuthModule, AuditModule, DatabaseModule],
-  controllers: [WikiController, FolderUploadController],
+  controllers: [
+    WikiWorkspaceController,
+    WikiFoldersController,
+    WikiTrashController,
+    WikiPasteController,
+    WikiBackupController,
+    WikiDocumentsController,
+    WikiArchifyController,
+    FolderUploadController,
+  ],
   providers: [ExpensiveOperationGate, WikiService, ZipService, BackupService, FolderUploadService, SearchIndexService, VersionService],
 })
 export class WikiModule {}
