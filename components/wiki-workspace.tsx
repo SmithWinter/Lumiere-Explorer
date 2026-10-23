@@ -3,46 +3,24 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Blueprint,
-  BookOpenText,
-  FolderOpen,
-  UserCircle,
-  WarningCircle,
-} from "@phosphor-icons/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { UserCircle } from "@phosphor-icons/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
-import { categoryIsWithinSelection, categoryLabel, LUMIERE_ROOT_CATEGORY_LABEL } from "@/lib/wiki-formatters";
 import { dismissWikiToasts, showWikiToast, type WikiToastTone } from "@/lib/wiki-notifications";
 import {
   clearWikiQueryCache,
   invalidateWikiSearchCache,
-  invalidateWikiWorkspaceCache,
-  useWikiSearchQuery,
   useWikiWorkspaceQuery,
   wikiQueryKeys,
 } from "@/lib/wiki-queries";
-import { mapWikiSearchResults, normalizeWikiSearchQuery, type WikiSearchApiItem } from "@/lib/wiki-search";
 import type { WikiFolderDropManifest } from "@/lib/wiki-folder-drop";
 import { createWikiFilesDropManifest } from "@/lib/wiki-folder-drop";
 import type { FolderUploadProgress } from "@/lib/wiki-folder-upload";
-import { emailValidationMessage, normalizeEmailInput } from "@/lib/wiki-validation";
-import { getCategoryDeleteImpact } from "@/lib/wiki-category-delete-impact";
-import { getPasteBlockedReason, getPastePreviewEntries } from "@/lib/wiki-paste";
-import type {
-  UploadedFlow,
-  WikiApiData,
-  WikiCategory,
-  WikiClipboardState,
-  WikiDocument,
-  WikiReaderTarget,
-  WikiSelectionItem,
-  WikiTrashData,
-  WikiUser,
-} from "@/lib/wiki-types";
+import { getPasteBlockedReason } from "@/lib/wiki-paste";
+import type { WikiReaderTarget, WikiTrashData, WikiUser } from "@/lib/wiki-types";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 import { AdminCommandCenter, type WikiAdminCommandRequest } from "@/components/wiki-admin/admin-command-center";
 import { DocumentReader } from "@/components/document-reader";
@@ -50,10 +28,10 @@ import { WikiProfilePage } from "@/components/wiki-profile-page";
 import { MacDesktopShell, type MacDesktopCommand } from "@/components/wiki-mac-desktop";
 import { AuthCard } from "@/components/wiki-workspace/auth-card";
 import { useOtpLogin } from "@/components/wiki-workspace/use-otp-login";
+import { useWorkspaceClipboard } from "@/components/wiki-workspace/use-workspace-clipboard";
+import { useWorkspaceDeletion } from "@/components/wiki-workspace/use-workspace-deletion";
 import { useWorkspaceSearch } from "@/components/wiki-workspace/use-workspace-search";
-import { CategoryDeleteConfirmationDetails } from "@/components/wiki-workspace/category-delete-confirmation-details";
 import { WikiFlowDirectory } from "@/components/wiki-workspace/flow-directory";
-import { PasteConfirmationDetails } from "@/components/wiki-workspace/paste-confirmation-details";
 import { WikiTotpTool } from "@/components/wiki-totp-tool";
 import { UploadedFlowReader } from "@/components/uploaded-flow-reader";
 import { WikiConfirmModal, type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
@@ -111,13 +89,9 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
   const setQuery = useWikiWorkspaceStore((state) => state.setQuery);
   const selectedCategoryId = useWikiWorkspaceStore((state) => state.selectedCategoryId);
   const navigateToCategory = useWikiWorkspaceStore((state) => state.navigateToCategory);
-  const selection = useWikiWorkspaceStore((state) => state.selection);
   const setSelection = useWikiWorkspaceStore((state) => state.setSelection);
   const clearSelection = useWikiWorkspaceStore((state) => state.clearSelection);
   const clipboard = useWikiWorkspaceStore((state) => state.clipboard);
-  const copySelection = useWikiWorkspaceStore((state) => state.copySelection);
-  const cutSelection = useWikiWorkspaceStore((state) => state.cutSelection);
-  const clearClipboard = useWikiWorkspaceStore((state) => state.clearClipboard);
   const resetWorkspaceState = useWikiWorkspaceStore((state) => state.reset);
   const hasClipboardItems = Boolean(clipboard?.items.length);
   const getPasteBlockedReasonForDestination = (destinationCategoryId: string | null) =>
@@ -353,250 +327,25 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     }
   }, [clearSelection, data, setSelection]);
 
-  const handleCopySelection = () => {
-    if (!isAdmin || selection.length === 0) {
-      return;
-    }
-    if (selection.some((item) => item.kind === "document")) {
-      showWikiToast("PDF, Markdown và hình ảnh hiện chưa hỗ trợ sao chép trong Finder.", "warning");
-      return;
-    }
-    copySelection(selection);
-    void invalidateWikiWorkspaceCache(queryClient);
-    showWikiToast("Đã chọn " + selection.length + " mục để sao chép. Mở thư mục đích rồi nhấn ⌘/Ctrl+V để xem xác nhận.", "success");
-  };
+  const { handleCopySelection, handleCutSelection, handlePaste } = useWorkspaceClipboard({
+    data,
+    isAdmin,
+    directoryMutationBusy,
+    setDirectoryMutationBusy,
+    confirmRequest,
+    setConfirmRequest,
+    returnToLogin,
+  });
 
-  const handleCutSelection = () => {
-    if (!isAdmin || selection.length === 0) {
-      return;
-    }
-    if (selection.some((item) => item.kind === "document")) {
-      showWikiToast("PDF, Markdown và hình ảnh hiện chưa hỗ trợ di chuyển trong Finder.", "warning");
-      return;
-    }
-    cutSelection(selection);
-    void invalidateWikiWorkspaceCache(queryClient);
-    showWikiToast("Đã chọn " + selection.length + " mục để di chuyển. Mở thư mục đích rồi nhấn ⌘/Ctrl+V để xem xác nhận.", "success");
-  };
-
-  const executePaste = async (
-    clipboardState: WikiClipboardState,
-    destinationCategoryId: string | null,
-  ): Promise<void> => {
-    if (!isAdmin || !data || directoryMutationBusy) {
-      return;
-    }
-
-    dismissWikiToasts();
-    setDirectoryMutationBusy(true);
-    try {
-      const result = await apiRequest<WikiApiData & {
-        paste: { mode: "copy" | "cut"; categoryCount: number; flowCount: number };
-      }>("/wiki/items/paste", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: clipboardState.mode,
-          items: clipboardState.items,
-          destinationCategoryId,
-        }),
-      });
-      queryClient.setQueryData(wikiQueryKeys.workspace, result);
-      void invalidateWikiWorkspaceCache(queryClient);
-      void invalidateWikiSearchCache(queryClient);
-      clearClipboard();
-      clearSelection();
-      const total = result.paste.categoryCount + result.paste.flowCount;
-      showWikiToast(
-        result.paste.mode === "copy"
-          ? "Đã sao chép " + total + " mục vào thư mục hiện tại."
-          : "Đã di chuyển " + total + " mục vào thư mục hiện tại.",
-        "success",
-      );
-    } catch (error) {
-      if (isUnauthorizedError(error)) {
-        returnToLogin("Phiên quản trị đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-      } else {
-        showWikiToast(wikiErrorMessage(error, "Không thể dán mục vào thư mục hiện tại."));
-      }
-    } finally {
-      setDirectoryMutationBusy(false);
-    }
-  };
-
-  const handlePaste = (destinationCategoryId: string | null = selectedCategoryId) => {
-    if (!isAdmin || !data || !hasClipboardItems || !clipboard || directoryMutationBusy || confirmRequest) {
-      return;
-    }
-
-    const clipboardState = clipboard;
-    const blockedReason = getPasteBlockedReason(data, clipboardState, destinationCategoryId);
-    if (blockedReason) {
-      showWikiToast(blockedReason);
-      return;
-    }
-    const previewEntries = getPastePreviewEntries(data, clipboardState);
-    if (previewEntries.length === 0) {
-      clearClipboard();
-      showWikiToast("Các tệp hoặc thư mục trong bảng nhớ tạm không còn tồn tại.");
-      return;
-    }
-
-    const categoryCount = previewEntries.filter((entry) => entry.kind === "category").length;
-    const flowCount = previewEntries.filter((entry) => entry.kind === "flow").length;
-    const actionLabel = clipboardState.mode === "copy" ? "sao chép" : "di chuyển";
-    const itemSummary = [
-      categoryCount > 0 ? `${categoryCount} thư mục` : "",
-      flowCount > 0 ? `${flowCount} tệp` : "",
-    ].filter(Boolean).join(" và ");
-
-    dismissWikiToasts();
-    setConfirmRequest({
-      title: `Xác nhận ${actionLabel} mục?`,
-      message: `Bạn sắp ${actionLabel} ${itemSummary} vào thư mục đích bên dưới. Hãy kiểm tra danh sách trước khi tiếp tục.`,
-      confirmLabel: clipboardState.mode === "copy" ? "Sao chép" : "Di chuyển",
-      cancelLabel: "Quay lại",
-      tone: "warning",
-      details: (
-        <PasteConfirmationDetails
-          destinationLabel={categoryLabel(data.categories, destinationCategoryId)}
-          entries={previewEntries}
-          categoryCount={categoryCount}
-          flowCount={flowCount}
-        />
-      ),
-      onConfirm: () => executePaste(clipboardState, destinationCategoryId),
-    });
-  };
-
-  const handleDeleteSelection = () => {
-    if (!data || !isAdmin || selection.length === 0 || directoryMutationBusy) {
-      return;
-    }
-    if (selection.length === 1) {
-      const item = selection[0];
-      if (item.kind === "category") {
-        const category = data.categories.find((candidate) => candidate.id === item.id);
-        if (category) {
-          void handleDeleteCategory(category);
-        }
-      } else if (item.kind === "document") {
-        const document = data.documents.find((candidate) => candidate.id === item.id);
-        if (document) {
-          void handleDeleteDocument(document);
-        }
-      } else {
-        const flow = data.flows.find((candidate) => candidate.id === item.id);
-        if (flow) {
-          void handleDeleteFlow(flow);
-        }
-      }
-      return;
-    }
-
-    const selectedItems = [...selection];
-    const requestedCategoryIds = selectedItems
-      .filter((item) => item.kind === "category")
-      .map((item) => item.id);
-    const categoryById = new Map(data.categories.map((category) => [category.id, category]));
-    const categoryIsInside = (categoryId: string, ancestorId: string) => {
-      const visited = new Set<string>();
-      let current = categoryById.get(categoryId);
-      while (current && !visited.has(current.id)) {
-        if (current.id === ancestorId) {
-          return true;
-        }
-        visited.add(current.id);
-        current = current.parentId ? categoryById.get(current.parentId) : undefined;
-      }
-      return false;
-    };
-    const selectedCategoryIds = requestedCategoryIds.filter((categoryId) =>
-      !requestedCategoryIds.some((ancestorId) => ancestorId !== categoryId && categoryIsInside(categoryId, ancestorId)));
-    const selectedFlowIds = new Set(
-      selectedItems.filter((item) => item.kind === "flow").map((item) => item.id),
-    );
-    const selectedDocumentIds = new Set(
-      selectedItems.filter((item) => item.kind === "document").map((item) => item.id),
-    );
-    const categoryImpact = getCategoryDeleteImpact(data, selectedCategoryIds);
-    const affectedCategoryIds = new Set([
-      ...selectedCategoryIds,
-      ...categoryImpact.descendantCategories.map((category) => category.id),
-    ]);
-    const directlyDeletedFlows = data.flows.filter((flow) => selectedFlowIds.has(flow.id) && (!flow.categoryId || !affectedCategoryIds.has(flow.categoryId)));
-    const directlyDeletedDocuments = data.documents.filter((document) => selectedDocumentIds.has(document.id) && (!document.categoryId || !affectedCategoryIds.has(document.categoryId)));
-    const itemsToDelete: WikiSelectionItem[] = [
-      ...selectedCategoryIds.map((id) => ({ kind: "category" as const, id })),
-      ...directlyDeletedFlows.map((flow) => ({ kind: "flow" as const, id: flow.id })),
-      ...directlyDeletedDocuments.map((document) => ({ kind: "document" as const, id: document.id })),
-    ];
-    const selectedLabels = itemsToDelete
-      .map((item) => item.kind === "category"
-        ? data.categories.find((category) => category.id === item.id)?.label
-        : item.kind === "flow"
-          ? data.flows.find((flow) => flow.id === item.id)?.title
-          : data.documents.find((document) => document.id === item.id)?.title)
-      .filter((label): label is string => Boolean(label));
-    const executeDelete = async () => {
-      dismissWikiToasts();
-      setDirectoryMutationBusy(true);
-      try {
-        let nextData = data;
-        for (const item of itemsToDelete) {
-          if (item.kind === "category") {
-            const result = await apiRequest<WikiApiData & { deletedCategoryId: string }>(
-              "/wiki/categories/" + encodeURIComponent(item.id),
-              { method: "DELETE" },
-            );
-            nextData = result;
-          } else if (item.kind === "flow") {
-            const result = await apiRequest<WikiApiData & { deletedFlowId: string }>(
-              "/wiki/flows/" + encodeURIComponent(item.id),
-              { method: "DELETE" },
-            );
-            nextData = result;
-          } else {
-            const result = await apiRequest<WikiApiData & { deletedDocumentId: string }>(
-              "/wiki/documents/" + encodeURIComponent(item.id),
-              { method: "DELETE" },
-            );
-            nextData = result;
-          }
-        }
-        queryClient.setQueryData(wikiQueryKeys.workspace, nextData);
-        setHasTrashItems(true);
-        clearSelection();
-        showWikiToast("Đã chuyển " + selectedLabels.length + " mục đã chọn vào Thùng rác.", "success");
-      } catch (error) {
-        if (isUnauthorizedError(error)) {
-          returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-        } else {
-        showWikiToast(wikiErrorMessage(error, "Không thể xoá các tệp hoặc thư mục đã chọn."));
-        }
-      } finally {
-        setDirectoryMutationBusy(false);
-      }
-    };
-
-    setConfirmRequest({
-      title: "Chuyển " + selectedLabels.length + " mục vào Thùng rác?",
-      message: selectedCategoryIds.length > 0
-        ? "Toàn bộ thư mục con và tệp bên trong thư mục đã chọn cũng sẽ vào Thùng rác, giữ nguyên vị trí để có thể khôi phục."
-        : "Các tệp sau sẽ được chuyển vào Thùng rác: " + selectedLabels.slice(0, 4).join(", ") + (selectedLabels.length > 4 ? "…" : "") + ".",
-      confirmLabel: "Chuyển vào Thùng rác",
-      tone: "warning",
-      details: selectedCategoryIds.length > 0 ? (
-        <CategoryDeleteConfirmationDetails
-          categories={data.categories}
-          impact={categoryImpact}
-          directlyDeletedFlows={directlyDeletedFlows}
-          directlyDeletedDocuments={directlyDeletedDocuments}
-        />
-      ) : undefined,
-      onConfirm: executeDelete,
-    });
-  };
+  const { handleDeleteSelection, handleDeleteCategory, handleDeleteFlow, handleDeleteDocument } = useWorkspaceDeletion({
+    data,
+    isAdmin,
+    directoryMutationBusy,
+    setDirectoryMutationBusy,
+    setConfirmRequest,
+    setHasTrashItems,
+    returnToLogin,
+  });
 
   useEffect(() => {
     if (!session || !data || !isAdmin || adminDeepLinkHandledRef.current) {
@@ -722,134 +471,6 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
       showWikiToast("Việc tải thư mục lên kết thúc trước khi lưu được tệp hợp lệ.", "warning");
     }
   }, [queryClient, refreshWorkspace]);
-
-  const handleDeleteCategory = async (category: WikiCategory) => {
-    if (!data || directoryMutationBusy) {
-      return;
-    }
-
-    const impact = getCategoryDeleteImpact(data, [category.id]);
-    const childCount = impact.descendantCategories.length;
-    const flowCount = impact.flows.length;
-    const documentCount = impact.documents.length;
-    const effects = [
-      childCount > 0 ? `${childCount} thư mục con cũng vào Thùng rác` : "",
-      flowCount + documentCount > 0 ? `${flowCount + documentCount} tệp cũng vào Thùng rác` : "",
-    ].filter(Boolean);
-
-    const executeDelete = async () => {
-      dismissWikiToasts();
-      setDirectoryMutationBusy(true);
-      try {
-        const result = await apiRequest<WikiApiData & { deletedCategoryId: string }>(
-          `/wiki/categories/${encodeURIComponent(category.id)}`,
-          { method: "DELETE" },
-        );
-        queryClient.setQueryData(wikiQueryKeys.workspace, result);
-        setHasTrashItems(true);
-        void invalidateWikiSearchCache(queryClient);
-        if (selectedCategoryId === category.id || (selectedCategoryId && !result.categories.some((item) => item.id === selectedCategoryId))) {
-          navigateToCategory(null);
-        }
-        const movedChildrenMessage = childCount > 0 ? ` ${childCount} thư mục con cũng đã vào Thùng rác.` : "";
-        const movedFilesMessage = flowCount + documentCount > 0 ? ` ${flowCount + documentCount} tệp cũng đã vào Thùng rác.` : "";
-        showWikiToast(`Đã chuyển thư mục "${category.label}" vào Thùng rác.${movedChildrenMessage}${movedFilesMessage}`, "success");
-      } catch (error) {
-        if (isUnauthorizedError(error)) {
-          returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-        } else {
-          showWikiToast(wikiErrorMessage(error, "Không thể xoá thư mục."));
-        }
-      } finally {
-        setDirectoryMutationBusy(false);
-      }
-    };
-
-    setConfirmRequest({
-      title: `Chuyển thư mục "${category.label}" vào Thùng rác?`,
-      message: `${effects.length > 0 ? `${effects.join(" và ")}. ` : ""}Thư mục và nội dung sẽ giữ nguyên vị trí, có thể khôi phục trong Thùng rác.`,
-      confirmLabel: "Chuyển vào Thùng rác",
-      tone: "warning",
-      details: <CategoryDeleteConfirmationDetails categories={data.categories} impact={impact} />,
-      onConfirm: executeDelete,
-    });
-  };
-
-  const handleDeleteFlow = async (flow: { id: string; title: string }) => {
-    if (!data || directoryMutationBusy) {
-      return;
-    }
-
-    const executeDelete = async () => {
-      dismissWikiToasts();
-      setDirectoryMutationBusy(true);
-      try {
-        const result = await apiRequest<WikiApiData & { deletedFlowId: string }>(
-          `/wiki/flows/${encodeURIComponent(flow.id)}`,
-          { method: "DELETE" },
-        );
-        queryClient.setQueryData(wikiQueryKeys.workspace, result);
-        setHasTrashItems(true);
-        void invalidateWikiSearchCache(queryClient);
-        clearSelection();
-        showWikiToast(`Đã chuyển tệp "${flow.title}" vào Thùng rác.`, "success");
-      } catch (error) {
-        if (isUnauthorizedError(error)) {
-          returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-        } else {
-          showWikiToast(wikiErrorMessage(error, "Không thể xoá tệp."));
-        }
-      } finally {
-        setDirectoryMutationBusy(false);
-      }
-    };
-
-    setConfirmRequest({
-      title: `Chuyển tệp "${flow.title}" vào Thùng rác?`,
-      message: "Gói archive và dữ liệu đã giải nén vẫn được giữ lại để có thể khôi phục.",
-      confirmLabel: "Chuyển vào Thùng rác",
-      tone: "warning",
-      onConfirm: executeDelete,
-    });
-  };
-
-  const handleDeleteDocument = async (document: WikiDocument) => {
-    if (!data || directoryMutationBusy) {
-      return;
-    }
-
-    const executeDelete = async () => {
-      dismissWikiToasts();
-      setDirectoryMutationBusy(true);
-      try {
-        const result = await apiRequest<WikiApiData & { deletedDocumentId: string }>(
-          `/wiki/documents/${encodeURIComponent(document.id)}`,
-          { method: "DELETE" },
-        );
-        queryClient.setQueryData(wikiQueryKeys.workspace, result);
-        setHasTrashItems(true);
-        void invalidateWikiSearchCache(queryClient);
-        clearSelection();
-        showWikiToast(`Đã chuyển tệp "${document.title}" vào Thùng rác.`, "success");
-      } catch (error) {
-        if (isUnauthorizedError(error)) {
-          returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-        } else {
-          showWikiToast(wikiErrorMessage(error, "Không thể xoá tệp."));
-        }
-      } finally {
-        setDirectoryMutationBusy(false);
-      }
-    };
-
-    setConfirmRequest({
-      title: `Chuyển tệp "${document.title}" vào Thùng rác?`,
-      message: "Tệp gốc và nội dung tệp vẫn được giữ lại để có thể khôi phục.",
-      confirmLabel: "Chuyển vào Thùng rác",
-      tone: "warning",
-      onConfirm: executeDelete,
-    });
-  };
 
   const handleLogout = async () => {
     dismissWikiToasts();
