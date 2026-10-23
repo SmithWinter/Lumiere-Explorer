@@ -49,6 +49,7 @@ import { DocumentReader } from "@/components/document-reader";
 import { WikiProfilePage } from "@/components/wiki-profile-page";
 import { MacDesktopShell, type MacDesktopCommand } from "@/components/wiki-mac-desktop";
 import { AuthCard } from "@/components/wiki-workspace/auth-card";
+import { useOtpLogin } from "@/components/wiki-workspace/use-otp-login";
 import { CategoryDeleteConfirmationDetails } from "@/components/wiki-workspace/category-delete-confirmation-details";
 import { WikiFlowDirectory } from "@/components/wiki-workspace/flow-directory";
 import { PasteConfirmationDetails } from "@/components/wiki-workspace/paste-confirmation-details";
@@ -61,11 +62,6 @@ import {
 
 type AuthStatus = "loading" | "ready";
 
-type OtpResponse = {
-  expiresInSeconds: number;
-  resendAvailableInSeconds: number;
-  devCode?: string;
-};
 
 
 type WikiWorkspaceProps = {
@@ -78,12 +74,30 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
   const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
   const [session, setSession] = useState<WikiUser | null>(null);
   const workspaceQuery = useWikiWorkspaceQuery(Boolean(session) && mode !== "login");
-  const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
-  const [otpRequested, setOtpRequested] = useState(false);
-  const [authBusy, setAuthBusy] = useState(false);
-  const [resendAvailableAt, setResendAvailableAt] = useState<number | null>(null);
-  const [resendSecondsRemaining, setResendSecondsRemaining] = useState(0);
+  const {
+    email,
+    setEmail,
+    otp,
+    setOtp,
+    otpRequested,
+    authBusy,
+    resendSecondsRemaining,
+    handleRequestOtp,
+    handleResendOtp,
+    handleVerifyOtp,
+    handleBackToEmail,
+    resetOtp,
+  } = useOtpLogin({
+    onAuthenticated: (user) => {
+      if (mode === "login") {
+        router.replace("/explorer");
+      } else {
+        setSession(user);
+      }
+    },
+    // returnToLogin is declared below and only runs from event handlers, after render.
+    onSessionEnded: (message) => returnToLogin(message),
+  });
   const [adminCommand, setAdminCommand] = useState<WikiAdminCommandRequest | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [totpOpenKey, setTotpOpenKey] = useState(0);
@@ -114,35 +128,6 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
   const sessionPollErrorShown = useRef(false);
   const adminDeepLinkHandledRef = useRef(false);
 
-  const startResendCooldown = useCallback((seconds: number) => {
-    const safeSeconds = Number.isFinite(seconds) ? Math.max(0, Math.ceil(seconds)) : 0;
-    if (safeSeconds === 0) {
-      setResendAvailableAt(null);
-      setResendSecondsRemaining(0);
-      return;
-    }
-    setResendAvailableAt(Date.now() + safeSeconds * 1000);
-    setResendSecondsRemaining(safeSeconds);
-  }, []);
-
-  useEffect(() => {
-    if (resendAvailableAt === null) {
-      return undefined;
-    }
-
-    const updateRemaining = () => {
-      const remaining = Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000));
-      setResendSecondsRemaining(remaining);
-      if (remaining === 0) {
-        setResendAvailableAt(null);
-      }
-    };
-
-    updateRemaining();
-    const intervalId = window.setInterval(updateRemaining, 250);
-    return () => window.clearInterval(intervalId);
-  }, [resendAvailableAt]);
-
   const returnToLogin = useCallback((message = "", tone: WikiToastTone = "error") => {
     dismissWikiToasts();
     clearWikiQueryCache(queryClient);
@@ -153,14 +138,11 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     setReaderTarget(null);
     setHasTrashItems(false);
     setConfirmRequest(null);
-    setOtpRequested(false);
-    setOtp("");
-    setResendAvailableAt(null);
-    setResendSecondsRemaining(0);
+    resetOtp();
     if (message) {
       showWikiToast(message, tone);
     }
-  }, [queryClient, resetWorkspaceState]);
+  }, [queryClient, resetOtp, resetWorkspaceState]);
 
   const readerOpenKey = readerTarget ? `${readerTarget.kind}:${readerTarget.id}` : null;
   const readerContent = readerTarget?.kind === "document"
@@ -895,130 +877,6 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
       tone: "warning",
       onConfirm: executeDelete,
     });
-  };
-
-  const handleRequestOtp = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    dismissWikiToasts();
-    const normalizedEmail = normalizeEmailInput(email);
-    const emailError = emailValidationMessage(normalizedEmail);
-    if (emailError) {
-      showWikiToast(emailError);
-      return;
-    }
-
-    setEmail(normalizedEmail);
-    setAuthBusy(true);
-    try {
-      const result = await apiRequest<OtpResponse>("/auth/request-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: normalizedEmail }),
-      });
-      setOtpRequested(true);
-      setOtp("");
-      startResendCooldown(result.resendAvailableInSeconds);
-      showWikiToast(
-        result.devCode
-          ? `Đã tạo OTP môi trường dev: ${result.devCode}`
-          : "Nếu email được cấp quyền, mã OTP đã được gửi.",
-        "success",
-      );
-    } catch (error) {
-      showWikiToast(wikiErrorMessage(error, "Không thể gửi OTP."));
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleResendOtp = async () => {
-    if (authBusy || resendSecondsRemaining > 0) {
-      return;
-    }
-
-    const normalizedEmail = normalizeEmailInput(email);
-    const emailError = emailValidationMessage(normalizedEmail);
-    if (emailError) {
-      showWikiToast(emailError);
-      return;
-    }
-
-    dismissWikiToasts();
-    setEmail(normalizedEmail);
-    setAuthBusy(true);
-    try {
-      const result = await apiRequest<OtpResponse>("/auth/request-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: normalizedEmail }),
-      });
-      setOtp("");
-      setOtpRequested(true);
-      startResendCooldown(result.resendAvailableInSeconds);
-      showWikiToast(
-        result.devCode
-          ? `Đã tạo OTP môi trường dev: ${result.devCode}`
-          : "Nếu email được cấp quyền, mã OTP đã được gửi lại.",
-        "success",
-      );
-    } catch (error) {
-      showWikiToast(wikiErrorMessage(error, "Không thể gửi lại OTP."));
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleVerifyOtp = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    dismissWikiToasts();
-    const normalizedEmail = normalizeEmailInput(email);
-    const emailError = emailValidationMessage(normalizedEmail);
-    if (emailError) {
-      showWikiToast(emailError);
-      return;
-    }
-    const normalizedOtp = otp.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(normalizedOtp)) {
-      showWikiToast("Mã OTP phải gồm 6 ký tự chữ và số.");
-      return;
-    }
-
-    setEmail(normalizedEmail);
-    setAuthBusy(true);
-    try {
-      const result = await apiRequest<{ user: WikiUser }>("/auth/verify-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: normalizedEmail, code: normalizedOtp }),
-      });
-      clearWikiQueryCache(queryClient);
-      setOtp("");
-      setOtpRequested(false);
-      setResendAvailableAt(null);
-      setResendSecondsRemaining(0);
-      showWikiToast("Đăng nhập thành công vào Lumiere Explorer.", "success");
-      if (mode === "login") {
-        router.replace("/explorer");
-      } else {
-        setSession(result.user);
-      }
-    } catch (error) {
-      if (isUnauthorizedError(error)) {
-        returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-      } else {
-        showWikiToast(wikiErrorMessage(error, "Không thể xác nhận OTP."));
-      }
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleBackToEmail = () => {
-    dismissWikiToasts();
-    setOtpRequested(false);
-    setOtp("");
-    setResendAvailableAt(null);
-    setResendSecondsRemaining(0);
   };
 
   const handleLogout = async () => {
