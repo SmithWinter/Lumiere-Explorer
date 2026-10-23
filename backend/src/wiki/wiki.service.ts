@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { access, cp, mkdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
@@ -15,24 +15,17 @@ import type { AuthUser, CategoryRecord, DocumentRecord, DocumentType, FlowRecord
 import {
   documentFileDefinitionForName,
   hasDocumentFileSignature,
-  isDocumentStorageKeySafe,
   type DocumentFileDefinition,
 } from "../common/document-file";
 import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { categories, documents, flows } from "../database/schema";
-import { wikiDataDirectory } from "../common/storage-path";
 import { copyFileExclusive, moveFileExclusive, readFileHead, stagedUploadPath } from "../common/staged-upload";
 import { ZipService, type ZipArchiveInspection } from "./zip.service";
 import { allocateNextFlowTitle, normalizeFlowTitle } from "./flow-title";
 import { SearchIndexService } from "./search-index.service";
 import { VersionService } from "./version.service";
 import { MAX_MARKDOWN_DOCUMENT_BYTES, MAX_WIKI_UPLOAD_BYTES } from "./upload-limits";
-import {
-  ARCHIFY_FILE_EXTENSION,
-  isSupportedArchifyUploadName,
-  isSupportedFlowStorageKey,
-  safeArchifyFileName,
-} from "./flow-file-name";
+import { ARCHIFY_FILE_EXTENSION, isSupportedArchifyUploadName, safeArchifyFileName } from "./flow-file-name";
 import type { CreateCategoryDto } from "./dto/create-category.dto";
 import type { UpdateCategoryDto } from "./dto/update-category.dto";
 import type { UpdateFlowDetailsDto } from "./dto/update-flow-details.dto";
@@ -42,11 +35,13 @@ import type { UpdateDocumentDto } from "./dto/update-document.dto";
 import type { UploadDocumentDto } from "./dto/upload-document.dto";
 import { uploadConflictException, type WikiUploadConflict } from "./upload-conflict";
 
+import type { WikiContext } from "./domain/wiki-context";
+import { WikiStorage } from "./domain/wiki-storage";
+import { WorkspaceSnapshot } from "./domain/workspace-snapshot";
 import {
   CategoryRow,
   FlowRow,
   DocumentRow,
-  WikiWorkspaceSnapshot,
   DocumentContent,
   documentContentSize,
   mapCategory,
@@ -59,7 +54,6 @@ import {
   WikiTrashSnapshot,
 } from "./domain/wiki-records";
 
-const WORKSPACE_CACHE_TTL_MS = 15_000;
 export { MAX_MARKDOWN_DOCUMENT_BYTES } from "./upload-limits";
 export type { WikiTrashSnapshot } from "./domain/wiki-records";
 export const MAX_DOCUMENT_UPLOAD_BYTES = MAX_WIKI_UPLOAD_BYTES;
@@ -68,9 +62,8 @@ const DOCUMENT_SIGNATURE_BYTES = 16;
 
 @Injectable()
 export class WikiService {
-  private readonly flowOperations = new Set<string>();
-  private readonly workspaceCacheEnabled = process.env.NODE_ENV === "production";
-  private workspaceCache: { expiresAt: number; snapshot: WikiWorkspaceSnapshot } | null = null;
+  private readonly storage: WikiStorage;
+  private readonly workspace: WorkspaceSnapshot;
 
   constructor(
     private readonly database: DatabaseService,
@@ -79,51 +72,27 @@ export class WikiService {
     private readonly searchIndex: SearchIndexService,
     private readonly versionService: VersionService,
     private readonly auditService: AuditService,
-  ) {}
+  ) {
+    this.storage = new WikiStorage();
+    this.workspace = new WorkspaceSnapshot(this.database);
+    const context: WikiContext = {
+      database: this.database,
+      zipService: this.zipService,
+      expensiveOperationGate: this.expensiveOperationGate,
+      searchIndex: this.searchIndex,
+      versionService: this.versionService,
+      auditService: this.auditService,
+      storage: this.storage,
+      workspace: this.workspace,
+    };
+  }
 
   getWorkspace(user: AuthUser) {
-    const now = Date.now();
-    if (this.workspaceCacheEnabled && this.workspaceCache && this.workspaceCache.expiresAt > now) {
-      return {
-        user,
-        ...this.workspaceCache.snapshot,
-      };
-    }
-
-    const categoryRows = this.database.orm
-      .select()
-      .from(categories)
-      .where(isNull(categories.trashedAt))
-      .orderBy(asc(categories.createdAt), asc(categories.label))
-      .all() as CategoryRow[];
-    const flowRows = this.database.orm
-      .select()
-      .from(flows)
-      .where(isNull(flows.trashedAt))
-      .orderBy(desc(flows.uploadedAt))
-      .all() as FlowRow[];
-    const documentRows = this.database.orm
-      .select()
-      .from(documents)
-      .where(isNull(documents.trashedAt))
-      .orderBy(desc(documents.updatedAt))
-      .all() as DocumentRow[];
-    const snapshot: WikiWorkspaceSnapshot = {
-      categories: categoryRows.map(mapCategory),
-      flows: flowRows.map(mapFlow),
-      documents: documentRows.map(mapDocument),
-    };
-    if (this.workspaceCacheEnabled) {
-      this.workspaceCache = {
-        expiresAt: now + WORKSPACE_CACHE_TTL_MS,
-        snapshot,
-      };
-    }
-    return { user, ...snapshot };
+    return this.workspace.getWorkspace(user);
   }
 
   invalidateWorkspaceCache() {
-    this.workspaceCache = null;
+    return this.workspace.invalidateWorkspaceCache();
   }
 
   createCategory(user: AuthUser, input: CreateCategoryDto) {
@@ -178,7 +147,7 @@ export class WikiService {
       createdAt: now,
       createdBy: user.id,
     }).run();
-    this.invalidateWorkspaceCache();
+    this.workspace.invalidateWorkspaceCache();
     const createdCategory = {
       id,
       label,
@@ -364,7 +333,7 @@ export class WikiService {
     if (!updatedCategory) {
       throw new NotFoundException("Không tìm thấy Folder để cập nhật.");
     }
-    this.invalidateWorkspaceCache();
+    this.workspace.invalidateWorkspaceCache();
     void this.searchIndex.rebuildIndex();
     this.auditService.record({
       actorId: user.id,
@@ -428,7 +397,7 @@ export class WikiService {
     for (const document of documentRows) {
       this.searchIndex.remove("document", document.id);
     }
-    this.invalidateWorkspaceCache();
+    this.workspace.invalidateWorkspaceCache();
     this.auditService.record({
       actorId: user.id,
       action: "category.trashed",
@@ -531,7 +500,7 @@ export class WikiService {
         await this.searchIndex.indexDocument(row);
       }
     }
-    this.invalidateWorkspaceCache();
+    this.workspace.invalidateWorkspaceCache();
     this.auditService.record({
       actorId: user.id,
       action: "trash.restored",
@@ -581,7 +550,7 @@ export class WikiService {
           }
         }
       });
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       this.auditService.record({
         actorId: user.id,
         action: "trash.emptied",
@@ -624,7 +593,7 @@ export class WikiService {
         tx.delete(categories).where(eq(categories.id, category.id)).run();
       }
     });
-    this.invalidateWorkspaceCache();
+    this.workspace.invalidateWorkspaceCache();
     this.auditService.record({
       actorId: user.id,
       action: "trash.emptied",
@@ -696,12 +665,12 @@ export class WikiService {
       : row.documentType === "markdown"
         ? this.validateMarkdownContent(Buffer.from(input.content, "utf8"))
         : (() => { throw new BadRequestException("Chỉ File Markdown mới có thể sửa nội dung."); })();
-    const currentPath = this.documentStoragePath(row.storageKey, row.documentType);
+    const currentPath = this.storage.documentStoragePath(row.storageKey, row.documentType);
     const temporaryPath = nextContent
-      ? path.join(this.documentStorageDirectory(), `.${row.id}.${randomUUID()}.writing`)
+      ? path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.writing`)
       : null;
     const previousPath = nextContent
-      ? path.join(this.documentStorageDirectory(), `.${row.id}.${randomUUID()}.previous`)
+      ? path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.previous`)
       : null;
     let previousMoved = false;
     let nextContentMoved = false;
@@ -736,7 +705,7 @@ export class WikiService {
       }
       databaseUpdated = true;
       await rm(temporaryPath ?? "", { force: true }).catch(() => undefined);
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       const updatedRow = this.database.orm
         .select()
         .from(documents)
@@ -804,7 +773,7 @@ export class WikiService {
       throw new NotFoundException("Không tìm thấy File để chuyển vào Trash.");
     }
     this.searchIndex.remove("document", row.id);
-    this.invalidateWorkspaceCache();
+    this.workspace.invalidateWorkspaceCache();
     this.auditService.record({
       actorId: user.id,
       action: "document.trashed",
@@ -825,8 +794,8 @@ export class WikiService {
       throw new NotFoundException("Không tìm thấy File.");
     }
     const versions = this.versionService.list("document", row.id);
-    const currentPath = this.documentStoragePath(row.storageKey, row.documentType);
-    const stagedPath = path.join(this.documentStorageDirectory(), `.${row.id}.${randomUUID()}.deleting`);
+    const currentPath = this.storage.documentStoragePath(row.storageKey, row.documentType);
+    const stagedPath = path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.deleting`);
     let moved = false;
     let databaseDeleted = false;
     try {
@@ -855,7 +824,7 @@ export class WikiService {
         await this.versionService.discard(version.id).catch(() => undefined);
       }
       await rm(stagedPath, { force: true }).catch(() => undefined);
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return { id: row.id, title: row.title };
     } catch (error) {
       if (databaseDeleted) {
@@ -885,16 +854,16 @@ export class WikiService {
       throw new BadRequestException("Không thể khôi phục phiên bản khác loại File hiện tại.");
     }
 
-    const currentPath = this.documentStoragePath(row.storageKey, row.documentType);
-    const stagedPath = path.join(this.documentStorageDirectory(), `.${row.id}.${randomUUID()}.restoring`);
-    const backupPath = path.join(this.documentStorageDirectory(), `.${row.id}.${randomUUID()}.previous`);
+    const currentPath = this.storage.documentStoragePath(row.storageKey, row.documentType);
+    const stagedPath = path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.restoring`);
+    const backupPath = path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.previous`);
     let currentMoved = false;
     let restoredMoved = false;
     let databaseUpdated = false;
     let previousVersion: { id: string } | null = null;
     let restoredVersion: { id: string } | null = null;
     try {
-      await mkdir(this.documentStorageDirectory(), { recursive: true });
+      await mkdir(this.storage.documentStorageDirectory(), { recursive: true });
       await copyFileExclusive(historical.path, stagedPath);
       previousVersion = await this.versionService.recordDocumentVersion(user, row);
       try {
@@ -936,7 +905,7 @@ export class WikiService {
         metadata: { versionId, versionNumber: historical.version.versionNumber },
       });
       await rm(backupPath, { force: true }).catch(() => undefined);
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return mapDocument(updatedRow);
     } catch (error) {
       if (restoredMoved) {
@@ -981,7 +950,7 @@ export class WikiService {
     if (!row) {
       throw new NotFoundException("Không tìm thấy File.");
     }
-    const filePath = this.documentStoragePath(row.storageKey, row.documentType);
+    const filePath = this.storage.documentStoragePath(row.storageKey, row.documentType);
     try {
       return { document: mapDocument(row), filePath, sizeBytes: (await stat(filePath)).size };
     } catch (error) {
@@ -990,17 +959,6 @@ export class WikiService {
       }
       throw error;
     }
-  }
-
-  private documentStorageDirectory() {
-    return path.join(wikiDataDirectory(), "documents");
-  }
-
-  private documentStoragePath(storageKey: string, documentType: DocumentType) {
-    if (!isDocumentStorageKeySafe(storageKey, documentType)) {
-      throw new BadRequestException("Đường dẫn File không hợp lệ.");
-    }
-    return path.join(this.documentStorageDirectory(), storageKey);
   }
 
   private async createDocumentFile(user: AuthUser, input: {
@@ -1038,9 +996,9 @@ export class WikiService {
     }
     const id = randomUUID();
     const storageKey = `${id}${input.fileExtension}`;
-    const targetPath = this.documentStoragePath(storageKey, input.documentType);
-    const temporaryPath = path.join(this.documentStorageDirectory(), `.${id}.${randomUUID()}.writing`);
-    await mkdir(this.documentStorageDirectory(), { recursive: true });
+    const targetPath = this.storage.documentStoragePath(storageKey, input.documentType);
+    const temporaryPath = path.join(this.storage.documentStorageDirectory(), `.${id}.${randomUUID()}.writing`);
+    await mkdir(this.storage.documentStorageDirectory(), { recursive: true });
     await this.writeDocumentContent(input.content, temporaryPath);
     const sizeBytes = documentContentSize(input.content);
     let databaseInserted = false;
@@ -1086,7 +1044,7 @@ export class WikiService {
         entityId: id,
         metadata: { documentType: input.documentType, sizeBytes },
       });
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return createdRow;
     } catch (error) {
       if (searchIndexed) {
@@ -1111,18 +1069,18 @@ export class WikiService {
     fileExtension: string;
     content: DocumentContent;
   }) {
-    const currentPath = this.documentStoragePath(row.storageKey, row.documentType);
+    const currentPath = this.storage.documentStoragePath(row.storageKey, row.documentType);
     const nextStorageKey = row.documentType === "image" ? `${row.id}${input.fileExtension}` : row.storageKey;
-    const nextPath = this.documentStoragePath(nextStorageKey, input.documentType);
-    const temporaryPath = path.join(this.documentStorageDirectory(), `.${row.id}.${randomUUID()}.writing`);
-    const previousPath = path.join(this.documentStorageDirectory(), `.${row.id}.${randomUUID()}.previous`);
+    const nextPath = this.storage.documentStoragePath(nextStorageKey, input.documentType);
+    const temporaryPath = path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.writing`);
+    const previousPath = path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.previous`);
     let previousMoved = false;
     let nextContentMoved = false;
     let databaseUpdated = false;
     let previousVersion: { id: string } | null = null;
 
     try {
-      await mkdir(this.documentStorageDirectory(), { recursive: true });
+      await mkdir(this.storage.documentStorageDirectory(), { recursive: true });
       await this.writeDocumentContent(input.content, temporaryPath);
       previousVersion = await this.versionService.recordDocumentVersion(user, row);
       try {
@@ -1165,7 +1123,7 @@ export class WikiService {
         metadata: { documentType: row.documentType, sizeBytes: documentContentSize(input.content) },
       });
       await rm(previousPath, { force: true }).catch(() => undefined);
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return mapDocument(updatedRow);
     } catch (error) {
       if (nextContentMoved) {
@@ -1278,25 +1236,6 @@ export class WikiService {
     await moveFileExclusive(content.path, targetPath);
   }
 
-  private storageDirectory() {
-    return path.join(wikiDataDirectory(), "flows");
-  }
-
-  private extractedDirectory(flowId: string) {
-    if (path.basename(flowId) !== flowId || flowId.includes("\\") || flowId.includes("..")) {
-      throw new BadRequestException("Đường dẫn File Archify không hợp lệ.");
-    }
-    return path.join(this.storageDirectory(), flowId);
-  }
-
-  private storagePath(storageKey: string) {
-    const fileName = path.basename(storageKey);
-    if (!isSupportedFlowStorageKey(storageKey)) {
-      throw new BadRequestException("Đường dẫn File Archify không hợp lệ.");
-    }
-    return path.join(this.storageDirectory(), fileName);
-  }
-
   async deleteFlow(user: AuthUser, flowId: string) {
     const row = this.database.orm
       .select()
@@ -1306,7 +1245,7 @@ export class WikiService {
     if (!row) {
       throw new NotFoundException("Không tìm thấy File Archify hoặc File đã ở trong Trash.");
     }
-    if (this.flowOperations.has(row.id)) {
+    if (this.storage.flowOperations.has(row.id)) {
       throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
     }
     const trashedAt = new Date().toISOString();
@@ -1318,7 +1257,7 @@ export class WikiService {
       throw new NotFoundException("Không tìm thấy File Archify để chuyển vào Trash.");
     }
     this.searchIndex.remove("flow", row.id);
-    this.invalidateWorkspaceCache();
+    this.workspace.invalidateWorkspaceCache();
     this.auditService.record({
       actorId: user.id,
       action: "flow.trashed",
@@ -1339,13 +1278,13 @@ export class WikiService {
       throw new NotFoundException("Không tìm thấy File Archify.");
     }
     const existingVersions = this.versionService.list("flow", row.id);
-    if (this.flowOperations.has(row.id)) {
+    if (this.storage.flowOperations.has(row.id)) {
       throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
     }
 
-    const storageDirectory = this.storageDirectory();
-    const currentArchivePath = this.storagePath(row.storageKey);
-    const currentExtractedDirectory = this.extractedDirectory(row.id);
+    const storageDirectory = this.storage.storageDirectory();
+    const currentArchivePath = this.storage.storagePath(row.storageKey);
+    const currentExtractedDirectory = this.storage.extractedDirectory(row.id);
     const currentRevisionDirectory = path.join(storageDirectory, ".revisions", row.id);
     const operationId = randomUUID();
     const stagedArchivePath = path.join(storageDirectory, `.${row.id}.${operationId}.deleting.archify`);
@@ -1356,7 +1295,7 @@ export class WikiService {
     let revisionDirectoryMoved = false;
     let databaseDeleted = false;
     let deletionVersion: { id: string } | null = null;
-    this.flowOperations.add(row.id);
+    this.storage.flowOperations.add(row.id);
 
     try {
       deletionVersion = await this.versionService.recordFlowVersion(user, row);
@@ -1409,7 +1348,7 @@ export class WikiService {
       await rm(stagedArchivePath, { force: true }).catch(() => undefined);
       await rm(stagedExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
       await rm(stagedRevisionDirectory, { recursive: true, force: true }).catch(() => undefined);
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return { id: row.id, title: row.title };
     } catch (error) {
       if (databaseDeleted) {
@@ -1440,7 +1379,7 @@ export class WikiService {
       }
       throw error;
     } finally {
-      this.flowOperations.delete(row.id);
+      this.storage.flowOperations.delete(row.id);
     }
   }
 
@@ -1453,17 +1392,17 @@ export class WikiService {
     if (!row) {
       throw new NotFoundException("Không tìm thấy File Archify.");
     }
-    if (this.flowOperations.has(row.id)) {
+    if (this.storage.flowOperations.has(row.id)) {
       throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
     }
     const historical = await this.versionService.readPayload("flow", flowId, versionId);
     const inspection = await this.zipService.inspect(historical.path);
-    const storageDirectory = this.storageDirectory();
-    const currentArchivePath = this.storagePath(row.storageKey);
+    const storageDirectory = this.storage.storageDirectory();
+    const currentArchivePath = this.storage.storagePath(row.storageKey);
     const archiveExtension = path.extname(row.storageKey).toLocaleLowerCase("en-US") === ".zip" ? ".zip" : ".archify";
     const stagedArchivePath = path.join(storageDirectory, `.${row.id}.${randomUUID()}${archiveExtension}`);
     const backupArchivePath = path.join(storageDirectory, `.${row.id}.${randomUUID()}.previous${archiveExtension}`);
-    const currentExtractedDirectory = this.extractedDirectory(row.id);
+    const currentExtractedDirectory = this.storage.extractedDirectory(row.id);
     const stagedExtractedDirectory = path.join(storageDirectory, `.${row.id}.${randomUUID()}.restoring`);
     const backupExtractedDirectory = path.join(storageDirectory, `.${row.id}.${randomUUID()}.previous`);
     let currentArchiveMoved = false;
@@ -1473,7 +1412,7 @@ export class WikiService {
     let databaseUpdated = false;
     let previousVersion: { id: string } | null = null;
     let restoredVersion: { id: string } | null = null;
-    this.flowOperations.add(row.id);
+    this.storage.flowOperations.add(row.id);
 
     try {
       await mkdir(storageDirectory, { recursive: true });
@@ -1539,7 +1478,7 @@ export class WikiService {
       });
       await rm(backupArchivePath, { force: true }).catch(() => undefined);
       await rm(backupExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return mapFlow(updatedRow);
     } catch (error) {
       if (restoredExtractedMoved) {
@@ -1583,7 +1522,7 @@ export class WikiService {
       }
       throw error;
     } finally {
-      this.flowOperations.delete(row.id);
+      this.storage.flowOperations.delete(row.id);
     }
   }
 
@@ -1616,8 +1555,8 @@ export class WikiService {
   }
 
   private async extractFlowFiles(flowId: string, archivePath: string, inspection: ZipArchiveInspection): Promise<FlowExtraction> {
-    const targetDirectory = this.extractedDirectory(flowId);
-    const tempDirectory = path.join(this.storageDirectory(), `.${flowId}.${randomUUID()}.extracting`);
+    const targetDirectory = this.storage.extractedDirectory(flowId);
+    const tempDirectory = path.join(this.storage.storageDirectory(), `.${flowId}.${randomUUID()}.extracting`);
 
     try {
       const extraction = await this.extractFlowFilesToDirectory(archivePath, tempDirectory, inspection);
@@ -1699,8 +1638,8 @@ export class WikiService {
       const inspection = await this.zipService.inspect(uploadPath);
       const id = randomUUID();
       const storageKey = `${id}${ARCHIFY_FILE_EXTENSION}`;
-      const filePath = this.storagePath(storageKey);
-      await mkdir(this.storageDirectory(), { recursive: true });
+      const filePath = this.storage.storagePath(storageKey);
+      await mkdir(this.storage.storageDirectory(), { recursive: true });
       let archiveWritten = false;
       let databaseInserted = false;
       let createdVersion: { id: string } | null = null;
@@ -1758,7 +1697,7 @@ export class WikiService {
           entityId: id,
           metadata: { sizeBytes: flow.sizeBytes, fileCount: flow.fileNames.length },
         });
-        this.invalidateWorkspaceCache();
+        this.workspace.invalidateWorkspaceCache();
         return flow;
       } catch (error) {
         if (searchIndexed) {
@@ -1773,7 +1712,7 @@ export class WikiService {
         if (archiveWritten) {
           await unlink(filePath).catch(() => undefined);
         }
-        await rm(this.extractedDirectory(id), { recursive: true, force: true });
+        await rm(this.storage.extractedDirectory(id), { recursive: true, force: true });
         throw error;
       }
     } finally {
@@ -1820,7 +1759,7 @@ export class WikiService {
     if (!row) {
       throw new NotFoundException("Không tìm thấy File Archify.");
     }
-    if (this.flowOperations.has(row.id)) {
+    if (this.storage.flowOperations.has(row.id)) {
       throw new ConflictException("File Archify đang có một thao tác cập nhật khác. Vui lòng thử lại sau.");
     }
 
@@ -1834,11 +1773,11 @@ export class WikiService {
     }
 
     const releaseExpensiveOperation = this.expensiveOperationGate.enter();
-    const storageDirectory = this.storageDirectory();
-    const currentArchivePath = this.storagePath(row.storageKey);
+    const storageDirectory = this.storage.storageDirectory();
+    const currentArchivePath = this.storage.storagePath(row.storageKey);
     const nextStorageKey = `${row.id}${ARCHIFY_FILE_EXTENSION}`;
-    const nextArchivePath = this.storagePath(nextStorageKey);
-    const currentExtractedDirectory = this.extractedDirectory(row.id);
+    const nextArchivePath = this.storage.storagePath(nextStorageKey);
+    const currentExtractedDirectory = this.storage.extractedDirectory(row.id);
     const operationId = randomUUID();
     const stagedArchivePath = path.join(storageDirectory, `.${row.id}.${operationId}${ARCHIFY_FILE_EXTENSION}`);
     const stagedExtractedDirectory = path.join(storageDirectory, `.${row.id}.${operationId}.extracting`);
@@ -1851,7 +1790,7 @@ export class WikiService {
     let newExtractedDirectoryMoved = false;
     let databaseUpdated = false;
     let previousVersion: { id: string } | null = null;
-    this.flowOperations.add(row.id);
+    this.storage.flowOperations.add(row.id);
 
     try {
       if (nextArchivePath !== currentArchivePath) {
@@ -1930,7 +1869,7 @@ export class WikiService {
         metadata: { sizeBytes: archiveSize, fileCount: extraction.fileNames.length },
       });
       await rm(revisionExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return mapFlow(updatedRow);
     } catch (error) {
       if (newExtractedDirectoryMoved) {
@@ -1971,7 +1910,7 @@ export class WikiService {
       }
       throw error;
     } finally {
-      this.flowOperations.delete(row.id);
+      this.storage.flowOperations.delete(row.id);
       releaseExpensiveOperation();
     }
   }
@@ -2029,7 +1968,7 @@ export class WikiService {
       entityId: row.id,
       metadata: { categoryChanged: row.categoryId !== normalizedCategoryId },
     });
-    this.invalidateWorkspaceCache();
+    this.workspace.invalidateWorkspaceCache();
     return mapFlow(updatedRow);
   }
 
@@ -2117,7 +2056,7 @@ export class WikiService {
         return !(flow?.categoryId && copiedCategoryIds.has(flow.categoryId));
       });
       for (const flowId of movedFlowIds) {
-        if (this.flowOperations.has(flowId)) {
+        if (this.storage.flowOperations.has(flowId)) {
           throw new ConflictException("Một File Archify đang có thao tác khác. Vui lòng thử lại sau.");
         }
       }
@@ -2155,15 +2094,15 @@ export class WikiService {
           destinationCategoryId,
         },
       });
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return {
-        ...this.getWorkspace(user),
+        ...this.workspace.getWorkspace(user),
         paste: { mode: input.mode, categoryCount: copiedCategoryIds.size, flowCount: copiedFlowIds.size },
       };
     }
 
     const operationId = randomUUID();
-    const stagingDirectory = path.join(this.storageDirectory(), ".paste-" + operationId);
+    const stagingDirectory = path.join(this.storage.storageDirectory(), ".paste-" + operationId);
     const stagedFlowPaths: Array<{
       flow: FlowRow;
       id: string;
@@ -2219,10 +2158,10 @@ export class WikiService {
       await mkdir(stagingDirectory, { recursive: true });
       for (const flowId of copiedFlowIds) {
         const sourceFlow = flowById.get(flowId) as FlowRow;
-        if (this.flowOperations.has(sourceFlow.id)) {
+        if (this.storage.flowOperations.has(sourceFlow.id)) {
           throw new ConflictException("Một File Archify đang có thao tác khác. Vui lòng thử lại sau.");
         }
-        const sourceArchivePath = this.storagePath(sourceFlow.storageKey);
+        const sourceArchivePath = this.storage.storagePath(sourceFlow.storageKey);
         try {
           await access(sourceArchivePath);
         } catch (error) {
@@ -2231,7 +2170,7 @@ export class WikiService {
           }
           throw error;
         }
-        const sourceExtractedPath = this.extractedDirectory(sourceFlow.id);
+        const sourceExtractedPath = this.storage.extractedDirectory(sourceFlow.id);
         let hasExtractedDirectory = false;
         try {
           await access(sourceExtractedPath);
@@ -2323,11 +2262,11 @@ export class WikiService {
       insertedFlowIds.push(...clonedFlowRows.map((row) => row.id));
 
       for (const staged of stagedFlowPaths) {
-        const finalArchivePath = this.storagePath(staged.storageKey);
+        const finalArchivePath = this.storage.storagePath(staged.storageKey);
         await rename(path.join(stagingDirectory, staged.storageKey), finalArchivePath);
         finalPaths.push(finalArchivePath);
         if (staged.hasExtractedDirectory) {
-          const finalExtractedPath = this.extractedDirectory(staged.id);
+          const finalExtractedPath = this.storage.extractedDirectory(staged.id);
           await rename(path.join(stagingDirectory, staged.id), finalExtractedPath);
           finalPaths.push(finalExtractedPath);
         }
@@ -2347,9 +2286,9 @@ export class WikiService {
         },
       });
       await rm(stagingDirectory, { recursive: true, force: true });
-      this.invalidateWorkspaceCache();
+      this.workspace.invalidateWorkspaceCache();
       return {
-        ...this.getWorkspace(user),
+        ...this.workspace.getWorkspace(user),
         paste: { mode: input.mode, categoryCount: insertedCategoryIds.length, flowCount: insertedFlowIds.length },
       };
     } catch (error) {
@@ -2378,15 +2317,15 @@ export class WikiService {
     if (!row) {
       throw new NotFoundException("Không tìm thấy File Archify.");
     }
-    if (this.flowOperations.has(row.id)) {
+    if (this.storage.flowOperations.has(row.id)) {
       throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
     }
     const releaseExpensiveOperation = this.expensiveOperationGate.enter();
-    this.flowOperations.add(row.id);
+    this.storage.flowOperations.add(row.id);
 
     try {
       try {
-        const archivePath = this.storagePath(row.storageKey);
+        const archivePath = this.storage.storagePath(row.storageKey);
         const inspection = await this.zipService.inspect(archivePath);
         const extraction = await this.extractFlowFiles(row.id, archivePath, inspection);
         this.database.orm.update(flows).set({
@@ -2416,8 +2355,8 @@ export class WikiService {
       });
       return mapFlow(updatedRow);
     } finally {
-      this.invalidateWorkspaceCache();
-      this.flowOperations.delete(row.id);
+      this.workspace.invalidateWorkspaceCache();
+      this.storage.flowOperations.delete(row.id);
       releaseExpensiveOperation();
     }
   }
@@ -2432,7 +2371,7 @@ export class WikiService {
       throw new NotFoundException("Không tìm thấy File Archify.");
     }
     const flow = mapFlow(row);
-    const filePath = this.storagePath(flow.storageKey);
+    const filePath = this.storage.storagePath(flow.storageKey);
     try {
       return { flow, filePath, sizeBytes: (await stat(filePath)).size };
     } catch (error) {
@@ -2458,7 +2397,7 @@ export class WikiService {
       throw new BadRequestException("File Archify chưa sẵn sàng để xem. Hãy kiểm tra và giải nén trước.");
     }
 
-    const extractedDirectory = this.extractedDirectory(flow.id);
+    const extractedDirectory = this.storage.extractedDirectory(flow.id);
     const entrypoint = path.posix.normalize(flow.entrypointFile.replaceAll("\\", "/"));
     if (entrypoint.startsWith("/") || entrypoint === ".." || entrypoint.startsWith("../")) {
       throw new BadRequestException("Đường dẫn HTML của File Archify không hợp lệ.");
