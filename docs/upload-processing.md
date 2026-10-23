@@ -5,9 +5,9 @@ Tài liệu này giải thích cách backend Lumiere Explorer nhận, kiểm tra
 Mã nguồn chính:
 
 - [`backend/src/common/staged-upload.ts`](../backend/src/common/staged-upload.ts): nơi ghi File tạm, dọn dẹp và di chuyển File.
-- [`backend/src/wiki/zip.service.ts`](../backend/src/wiki/zip.service.ts): kiểm tra và giải nén Archify theo stream.
-- [`backend/src/wiki/wiki.service.ts`](../backend/src/wiki/wiki.service.ts): lưu tài liệu và Archify vào kho.
-- [`backend/src/wiki/wiki.controller.ts`](../backend/src/wiki/wiki.controller.ts) và [`folder-upload.controller.ts`](../backend/src/wiki/folder-upload.controller.ts): các endpoint upload/download.
+- [`backend/src/wiki/zip/zip.service.ts`](../backend/src/wiki/zip/zip.service.ts): kiểm tra và giải nén Archify theo stream.
+- [`backend/src/wiki/wiki.service.ts`](../backend/src/wiki/wiki.service.ts): facade giao cho `files/documents/` và `files/archify/` để lưu tài liệu và Archify vào kho.
+- [`wiki-documents.controller.ts`](../backend/src/wiki/controllers/wiki-documents.controller.ts), [`wiki-archify.controller.ts`](../backend/src/wiki/controllers/wiki-archify.controller.ts) và [`folder-upload.controller.ts`](../backend/src/wiki/uploads/folder-upload.controller.ts): các endpoint upload/download.
 
 ## 1. Tổng quan
 

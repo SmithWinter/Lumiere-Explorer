@@ -84,6 +84,18 @@ The disposable browser suite proves liveness/readiness, OTP login, the empty fir
 pnpm run test:e2e
 ```
 
+Other checks: `pnpm run test:unit` runs the frontend unit tests (`lib/*.test.ts`), `pnpm --dir backend test` builds and runs the backend suite, and `pnpm run test:visual` builds the production frontend and compares 11 Explorer screens against local screenshots. The visual baseline lives in `test-results/visual-baseline/`, is not committed and does not run in CI: create it with `pnpm run test:visual:update` on a known-good checkout before refactoring styles or layout.
+
+## Code layout
+
+No source file exceeds 300 lines; each module or function lives in its own file.
+
+- `app/globals.css` holds only tokens and resets. Component styles live in `app/styles/<area>/`, and the `@import` order in `app/styles/index.css` is the cascade, so reorder it deliberately.
+- `components/` has one folder per large feature (`wiki-workspace/`, `wiki-mac-desktop/`, `wiki-admin/`, `wiki-profile-page/`, `document-reader/`, `flow-context-sidebar/`, `wiki-landing-page/`) with `hooks/`, `parts/` and `lib/` subfolders. The component that used to be one file stays at `components/<name>.tsx` or re-exports from the folder, so import paths are unchanged.
+- `backend/src/wiki/` is split by domain: `folders/`, `files/` (`documents/`, `archify/`), `trash/`, `paste/`, `uploads/`, `search/`, `versions/`, `zip/` and `controllers/`. `wiki.service.ts` is a thin facade; each domain keeps its state in a class and each method in `operations/<name>.ts`.
+- `backend/src/database/backup/` holds the backup service plus `tar/`, `snapshot/`, `journal/`, `payload/` and `crypto/`.
+- Folders and Files are the names used in new code; the HTTP API, schema and backup format still use `categories` and `flows`.
+
 The guide PDF can be rebuilt without a network dependency by running `scripts/build-archify-guide-pdf.py` with a Python environment that provides ReportLab and the local fonts. The generated artifact is intentionally tracked at `public/docs/lumiere-explorer-guide.pdf` so the public route has a stable URL.
 
 ## Brand assets
