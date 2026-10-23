@@ -96,6 +96,42 @@ No source file exceeds 300 lines; each module or function lives in its own file.
 - `backend/src/database/backup/` holds the backup service plus `tar/`, `snapshot/`, `journal/`, `payload/` and `crypto/`.
 - Folders and Files are the names used in new code; the HTTP API, schema and backup format still use `categories` and `flows`.
 
+### Code map
+
+```text
+app/                         Next.js routes (page.tsx per route) and global styles
+  globals.css                tokens and resets only
+  styles/<area>/*.css        component styles; styles/index.css fixes the cascade order
+components/
+  wiki-workspace.tsx         Explorer shell; wiki-workspace/ holds its hooks, confirmations, parts, flow-directory
+  wiki-mac-desktop/          desktop shell: state hooks, window actions/, parts/, lib/
+  wiki-admin/                admin-command-center/, file-upload-command-modal/, trash-modal/,
+                             audit-log-modal/, backup-export-modal/ (each: hooks, parts, lib)
+  wiki-profile-page/         /profile page: hooks, parts, lib
+  document-reader/           PDF, Markdown and image reader: hooks, parts, lib
+  flow-context-sidebar/      Archify context tree: hook and tree branch part
+  wiki-landing-page/         public Setup Assistant: step data (lib/) and parts
+lib/                         API client, queries, store, validation, formatters, paste and search helpers (+ *.test.ts)
+e2e/                         Playwright specs (NN-*.spec.ts), fixtures/, support/, visual/ screen comparisons
+backend/src/
+  auth/                      OTP login, sessions; operations/ (one method per file), dto/, testing/
+  audit/ health/ common/     audit log, liveness/readiness, shared guards and staged upload helpers
+  database/                  database.service.ts + operations/, schema.ts, knowledge/ and integration/ tests
+    backup/                  backup.service.ts + operations/; tar/{read,write}, snapshot/, journal/, payload/, crypto/
+  wiki/
+    wiki.service.ts          facade that delegates to the domains below
+    controllers/             one controller per route group (workspace, folders, trash, paste, backup, documents, archify)
+    shared/                  context, storage and workspace snapshot shared by all domains
+    folders/ trash/ paste/   Folder tree, Trash and copy/cut/paste (domain class + operations/)
+    files/documents/         PDF, Markdown and image Files
+    files/archify/           Archify Files: manage/ (create, update, extract) and lifecycle/ (delete, purge, versions)
+    uploads/ zip/            upload routing and Archify package validation/extraction
+    search/ versions/        filename search and File version history
+    dto/                     request DTOs
+```
+
+Domain classes (`FolderDomain`, `FileDomain`, ...) keep fields and the constructor; every method is an `export function name(this: Domain, ...)` in `operations/<kebab-name>.ts` and is attached to the class, so call sites and the public service API are unchanged.
+
 The guide PDF can be rebuilt without a network dependency by running `scripts/build-archify-guide-pdf.py` with a Python environment that provides ReportLab and the local fonts. The generated artifact is intentionally tracked at `public/docs/lumiere-explorer-guide.pdf` so the public route has a stable URL.
 
 ## Brand assets
