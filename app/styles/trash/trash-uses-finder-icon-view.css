@@ -1,0 +1,174 @@
+/* Trash uses Finder icon-view selection rather than card-like action panels.
+   Restore and purge remain in the native context menu from the component. */
+
+.mac-finder-window .wiki-trash-navigation {
+  gap: 8px;
+  padding: 10px 24px;
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.mac-finder-window .wiki-trash-list {
+  padding: 14px 20px 24px;
+  background: rgba(5, 13, 25, 0.18);
+}
+
+.mac-finder-window .wiki-trash-grid {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 156px));
+  gap: 4px;
+  justify-content: start;
+  align-content: start;
+}
+
+.mac-finder-window .wiki-trash-card {
+  min-height: 142px;
+  align-content: start;
+  justify-items: center;
+  gap: 8px;
+  margin-inline-start: 0;
+  padding: 10px 8px;
+  border-color: transparent;
+  border-radius: 9px;
+  background: transparent;
+  text-align: center;
+  box-shadow: none;
+  transform: none;
+}
+
+.mac-finder-window .wiki-trash-card:hover,
+.mac-finder-window .wiki-trash-card:focus-visible {
+  border-color: rgba(130, 219, 238, 0.2);
+  background: rgba(130, 219, 238, 0.1);
+  box-shadow: none;
+  transform: none;
+}
+
+.mac-finder-window .wiki-trash-card[data-trash-kind="category"] {
+  background: transparent;
+}
+
+.mac-finder-window .wiki-trash-card[data-trash-kind="category"]:hover,
+.mac-finder-window .wiki-trash-card[data-trash-kind="category"]:focus-visible {
+  background: rgba(130, 219, 238, 0.14);
+}
+
+.mac-finder-window .wiki-trash-card-icon {
+  width: 58px;
+  height: 58px;
+  border-color: rgba(130, 219, 238, 0.34);
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(102, 215, 255, 0.24), rgba(24, 98, 157, 0.18));
+  color: #71d5ff;
+}
+
+.mac-finder-window .wiki-trash-card-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.mac-finder-window .wiki-trash-card-main {
+  width: 100%;
+  justify-items: center;
+  gap: 3px;
+}
+
+.mac-finder-window .wiki-trash-card-main strong {
+  width: 100%;
+  color: var(--text);
+  font-size: var(--font-size-body);
+  line-height: 1.25;
+}
+
+.mac-finder-window .wiki-trash-card-main span,
+.mac-finder-window .wiki-trash-card-main small {
+  width: 100%;
+  color: var(--text-muted);
+  font-size: calc(var(--font-size-body) - 2px);
+  line-height: 1.3;
+}
+
+.mac-finder-window .wiki-trash-card-main small:last-child {
+  display: none;
+}
+
+.mac-finder-window .wiki-trash-card-busy {
+  top: 8px;
+  right: 8px;
+}
+
+.mac-finder-window .wiki-trash-empty,
+.mac-finder-window .wiki-trash-directory-empty {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mac-finder-window .wiki-trash-empty {
+  gap: 9px;
+  color: var(--text-muted);
+}
+
+.mac-finder-window .wiki-trash-empty > svg,
+.mac-finder-window .wiki-trash-directory-empty svg {
+  width: 42px;
+  height: 42px;
+  color: #71d5ff;
+}
+
+.mac-finder-window .wiki-trash-empty strong,
+.mac-finder-window .wiki-trash-directory-empty strong {
+  color: var(--text);
+  font-size: var(--font-size-body);
+}
+
+.mac-finder-window .wiki-trash-empty span,
+.mac-finder-window .wiki-trash-directory-empty span {
+  color: var(--text-muted);
+  font-size: calc(var(--font-size-body) - 2px);
+}
+
+@media (max-width: 860px) {
+  .wiki-admin-users-terminal .wiki-admin-user-form {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 170px);
+  }
+
+  .wiki-admin-users-terminal .wiki-admin-user-submit {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .mac-finder-window .wiki-trash-navigation {
+    padding-inline: 14px;
+  }
+}
+
+@media (max-width: 620px) {
+  .wiki-admin-users-terminal .wiki-admin-user-form {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-admin-users-terminal .wiki-admin-user-submit {
+    grid-column: auto;
+    justify-self: stretch;
+  }
+
+  .wiki-admin-users-terminal .wiki-admin-user-item {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .wiki-admin-users-terminal .wiki-admin-user-item-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .mac-finder-window .wiki-trash-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .mac-finder-window .wiki-trash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

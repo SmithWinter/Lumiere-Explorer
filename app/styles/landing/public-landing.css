@@ -1,0 +1,291 @@
+/* Public landing: macOS Setup Assistant inspired onboarding. */
+html:has(.wiki-landing-onboarding) {
+  height: 100%;
+  overflow: hidden;
+  background: #060916;
+}
+
+body:has(.wiki-landing-onboarding) {
+  height: 100%;
+  overflow: hidden;
+}
+
+.wiki-landing-onboarding {
+  --onboarding-text: #f7f8ff;
+  --onboarding-soft: rgba(228, 236, 255, 0.76);
+  --onboarding-muted: rgba(197, 211, 241, 0.55);
+  --onboarding-line: rgba(221, 233, 255, 0.16);
+  --onboarding-line-strong: rgba(221, 233, 255, 0.3);
+  --onboarding-glass: rgba(16, 24, 44, 0.8);
+  --onboarding-glass-soft: rgba(38, 49, 77, 0.48);
+  --onboarding-accent: #73d4ff;
+  --onboarding-accent-soft: rgba(115, 212, 255, 0.13);
+  position: relative;
+  display: flex;
+  height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--onboarding-text);
+  background: #060916;
+  font-family: var(--font-sans), "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.wiki-landing-onboarding-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(5, 8, 22, 0.38), rgba(5, 8, 22, 0.7) 70%, rgba(5, 8, 22, 0.88)),
+    url("/lumiere-macos-wallpaper.png") center / cover;
+  filter: saturate(0.78) brightness(0.72);
+}
+
+.wiki-landing-onboarding-wallpaper::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(84, 58, 255, 0.25), transparent 27%),
+    radial-gradient(circle at 76% 58%, rgba(0, 179, 255, 0.14), transparent 34%);
+  content: "";
+}
+
+.wiki-landing-onboarding-menubar,
+.wiki-landing-onboarding-window {
+  position: relative;
+  z-index: 1;
+  width: min(calc(100% - clamp(24px, 7vw, 112px)), 1260px);
+  margin-inline: auto;
+}
+
+.wiki-landing-onboarding-menubar {
+  display: flex;
+  flex: 0 0 54px;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid var(--onboarding-line);
+  color: var(--onboarding-soft);
+  font-size: 12px;
+}
+
+.wiki-landing-onboarding-brand,
+.wiki-landing-onboarding-menu-status {
+  display: flex;
+  align-items: center;
+}
+
+.wiki-landing-onboarding-brand {
+  gap: 9px;
+  color: var(--onboarding-text);
+  font-weight: 720;
+  white-space: nowrap;
+}
+
+.wiki-landing-onboarding-brand img {
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+}
+
+.wiki-landing-onboarding-menu-status {
+  gap: 16px;
+  color: var(--onboarding-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.wiki-landing-onboarding-window {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  margin-top: clamp(14px, 3.2vh, 32px);
+  margin-bottom: clamp(12px, 2vh, 20px);
+  overflow: hidden;
+  border: 1px solid var(--onboarding-line-strong);
+  border-radius: 22px;
+  background: var(--onboarding-glass);
+  box-shadow: 0 34px 100px rgba(0, 0, 0, 0.38), inset 0 1px rgba(255, 255, 255, 0.09);
+  -webkit-backdrop-filter: blur(28px) saturate(1.14);
+  backdrop-filter: blur(28px) saturate(1.14);
+  animation: wiki-landing-onboarding-rise 640ms ease both;
+}
+
+.wiki-landing-onboarding-titlebar {
+  display: flex;
+  flex: 0 0 54px;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--onboarding-line);
+  background: rgba(246, 249, 255, 0.07);
+}
+
+.wiki-landing-onboarding-close {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  border: 1px solid rgba(255, 145, 142, 0.7);
+  border-radius: 50%;
+  background: #ff605c;
+  box-shadow: 0 0 12px rgba(255, 96, 92, 0.22);
+}
+
+.wiki-landing-onboarding-window-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--onboarding-text);
+  font-size: 13px;
+}
+
+.wiki-landing-onboarding-window-title img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.wiki-landing-onboarding-window-title span {
+  color: var(--onboarding-muted);
+  font-size: 11px;
+}
+
+.wiki-landing-onboarding-window-menu {
+  width: 32px;
+  flex: 0 0 32px;
+  color: var(--onboarding-muted);
+  letter-spacing: 3px;
+  text-align: right;
+}
+
+.wiki-landing-onboarding-main {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 250px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.wiki-landing-onboarding-steps {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(24px, 3vw, 38px) 20px 22px;
+  border-right: 1px solid var(--onboarding-line);
+  background: rgba(5, 12, 28, 0.28);
+}
+
+.wiki-landing-onboarding-kicker {
+  display: block;
+  margin: 0 0 12px;
+  color: var(--onboarding-accent);
+  font-family: var(--mono), "SFMono-Regular", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.wiki-landing-onboarding-steps-heading strong {
+  display: block;
+  color: var(--onboarding-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.wiki-landing-onboarding-steps-heading p {
+  margin: 10px 0 0;
+  color: var(--onboarding-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.wiki-landing-onboarding-steps ol {
+  display: grid;
+  gap: 7px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wiki-landing-onboarding-steps button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 28px 22px minmax(0, 1fr);
+  min-height: 45px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--onboarding-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.wiki-landing-onboarding-steps button:hover,
+.wiki-landing-onboarding-steps button:focus-visible,
+.wiki-landing-onboarding-steps button.is-current {
+  border-color: var(--onboarding-line-strong);
+  background: var(--onboarding-accent-soft);
+  color: var(--onboarding-text);
+}
+
+.wiki-landing-onboarding-steps button.is-current {
+  box-shadow: inset 3px 0 var(--onboarding-accent);
+}
+
+.wiki-landing-onboarding-step-number {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--onboarding-line-strong);
+  border-radius: 50%;
+  color: var(--onboarding-muted);
+  font-family: var(--mono), "SFMono-Regular", Consolas, monospace;
+  font-size: 9px;
+}
+
+.wiki-landing-onboarding-steps button.is-current .wiki-landing-onboarding-step-number,
+.wiki-landing-onboarding-steps button.is-current .wiki-landing-onboarding-step-icon {
+  border-color: var(--onboarding-accent);
+  color: var(--onboarding-accent);
+}
+
+.wiki-landing-onboarding-step-icon {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  color: var(--onboarding-muted);
+}
+
+.wiki-landing-onboarding-private-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid var(--onboarding-line);
+  color: var(--onboarding-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.wiki-landing-onboarding-private-note svg {
+  flex: 0 0 auto;
+  color: var(--onboarding-accent);
+}

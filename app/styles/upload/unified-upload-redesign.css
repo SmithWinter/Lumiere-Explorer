@@ -1,0 +1,294 @@
+/* Unified upload redesign: one compact queue for Files and Folder. */
+.wiki-unified-upload-redesign {
+  width: min(1080px, calc(100vw - 48px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.wiki-unified-upload-redesign::before {
+  left: 28px;
+  width: min(42%, 460px);
+}
+
+.wiki-unified-upload-redesign .wiki-admin-flow-modal-header {
+  padding: 24px 28px 20px;
+}
+
+.wiki-unified-upload-redesign .wiki-admin-flow-modal-header h2 {
+  font-size: clamp(30px, 3vw, 38px);
+}
+
+.wiki-unified-upload-redesign .wiki-admin-command-modal-body {
+  padding: 0;
+}
+
+.wiki-upload-shell {
+  display: grid;
+  min-width: 0;
+}
+
+.wiki-upload-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 16px 28px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent-soft) 76%, var(--surface-soft));
+}
+
+.wiki-upload-context-main {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.wiki-upload-context-main > span,
+.wiki-upload-kicker {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.wiki-upload-context-main strong {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-upload-context-main strong svg {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.wiki-upload-context-note {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.wiki-upload-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 18px;
+  padding: 22px 28px;
+}
+
+.wiki-upload-add-panel,
+.wiki-upload-queue-panel {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-soft) 78%, transparent);
+}
+
+.wiki-upload-queue-panel {
+  grid-template-rows: auto minmax(190px, 1fr) auto auto;
+}
+
+.wiki-upload-section-heading {
+  display: grid;
+  gap: 6px;
+}
+
+.wiki-upload-section-heading h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 23px;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.wiki-upload-section-heading p {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.wiki-upload-queue-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wiki-upload-count-badge {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.wiki-upload-dropzone {
+  position: relative;
+  display: grid;
+  min-height: 240px;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 24px 18px;
+  border: 1px dashed var(--accent-line);
+  border-radius: 13px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--accent-soft) 84%, var(--surface-soft)), var(--surface-soft));
+  color: var(--text);
+  text-align: center;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.wiki-upload-dropzone.is-dragging,
+.wiki-upload-dropzone:hover {
+  border-color: var(--accent-hover);
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface-raised));
+  transform: translateY(-1px);
+}
+
+.wiki-upload-dropzone > strong {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.wiki-upload-dropzone > span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.wiki-upload-dropzone-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.wiki-upload-dropzone > input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wiki-upload-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.wiki-unified-upload-redesign .wiki-upload-source-actions .wiki-secondary-button,
+.wiki-unified-upload-redesign .wiki-upload-source-actions .wiki-tertiary-button,
+.wiki-unified-upload-redesign .wiki-upload-footer-actions .wiki-tertiary-button {
+  min-height: 40px;
+  padding-inline: 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.wiki-unified-upload-redesign .wiki-upload-source-actions .wiki-tertiary-button,
+.wiki-unified-upload-redesign .wiki-upload-footer-actions .wiki-tertiary-button {
+  background: transparent;
+}
+
+.wiki-unified-upload-redesign .wiki-upload-source-actions button:hover:not(:disabled),
+.wiki-unified-upload-redesign .wiki-upload-footer-actions .wiki-tertiary-button:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.wiki-upload-notice {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #f2cb73 42%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, #f2cb73 9%, var(--surface-soft));
+  color: #f6d98d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.wiki-upload-notice.is-error {
+  border-color: color-mix(in srgb, #ff9c9c 48%, var(--line));
+  background: color-mix(in srgb, #b84855 8%, var(--surface-soft));
+  color: #ffb8b8;
+}
+
+.wiki-upload-conflict-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wiki-upload-conflict-list li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #f2cb73 28%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, #f2cb73 7%, var(--surface-soft));
+}
+
+.wiki-upload-conflict-list strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-upload-conflict-list span {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.wiki-upload-guidance {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.wiki-upload-guidance svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--accent);
+}

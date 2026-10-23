@@ -1,0 +1,170 @@
+/* The sign-in route follows the clean macOS lock-screen hierarchy: clock,
+   date, identity, then the single authentication field. */
+.mac-lockscreen-stage {
+  display: grid !important;
+  grid-template-rows: auto auto !important;
+  align-content: center !important;
+  justify-items: center !important;
+  gap: clamp(24px, 5vh, 46px) !important;
+  min-height: 100dvh !important;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(30px, env(safe-area-inset-bottom)) !important;
+}
+
+.mac-lockscreen-clock {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--mac-lock-text);
+  text-align: center;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.34);
+}
+
+.mac-lockscreen-clock > time {
+  display: block;
+  font-size: clamp(4.8rem, 12vw, 8.4rem);
+  font-weight: 300;
+  letter-spacing: -0.1em;
+  line-height: 0.82;
+  font-variant-numeric: tabular-nums;
+}
+
+.mac-lockscreen-clock > span {
+  color: var(--mac-lock-text-soft);
+  font-size: clamp(0.95rem, 2vw, 1.25rem);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.mac-lockscreen-auth {
+  width: min(100%, 390px) !important;
+}
+
+.mac-lockscreen-avatar-wrap,
+.mac-lockscreen-avatar {
+  width: 102px !important;
+  height: 102px !important;
+}
+
+.mac-lockscreen-avatar-wrap {
+  margin-bottom: 15px !important;
+}
+
+.mac-lockscreen-auth h1 {
+  max-width: none !important;
+  margin: 0 !important;
+  font-size: clamp(1.2rem, 2.8vw, 1.5rem) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.035em !important;
+  line-height: 1.15 !important;
+}
+
+.mac-lockscreen-status {
+  margin-top: 14px !important;
+}
+
+.mac-lockscreen-form {
+  margin-top: 16px !important;
+}
+
+.mac-lockscreen-home-button {
+  margin-top: 13px !important;
+}
+
+@media (max-width: 560px) {
+  .mac-lockscreen-stage {
+    gap: 30px !important;
+    padding-inline: 16px !important;
+  }
+
+  .mac-lockscreen-clock > time {
+    font-size: clamp(4.2rem, 21vw, 6.2rem);
+  }
+
+  .mac-lockscreen-clock > span {
+    font-size: 0.95rem;
+  }
+
+  .mac-lockscreen-avatar-wrap,
+  .mac-lockscreen-avatar {
+    width: 90px !important;
+    height: 90px !important;
+  }
+}
+
+@media (max-height: 680px) and (min-width: 561px) {
+  .mac-lockscreen-stage {
+    gap: 18px !important;
+  }
+
+  .mac-lockscreen-clock > time {
+    font-size: 4.4rem;
+  }
+
+  .mac-lockscreen-avatar-wrap,
+  .mac-lockscreen-avatar {
+    width: 82px !important;
+    height: 82px !important;
+  }
+}
+
+/* OTP actions stay separate: the back affordance is icon-only and resend
+   follows the server-provided cooldown instead of creating a second code. */
+.mac-lockscreen-otp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.mac-lockscreen-otp-actions .mac-lockscreen-back {
+  display: grid;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  place-items: center;
+  margin-top: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(9, 17, 42, 0.3);
+}
+
+.mac-lockscreen-resend {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(9, 17, 42, 0.3);
+  color: var(--mac-lock-text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  backdrop-filter: blur(16px) saturate(1.18);
+  -webkit-backdrop-filter: blur(16px) saturate(1.18);
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, opacity 160ms ease, transform 160ms ease;
+}
+
+.mac-lockscreen-otp-actions .mac-lockscreen-back:hover:not(:disabled),
+.mac-lockscreen-resend:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(30, 51, 90, 0.44);
+  color: var(--mac-lock-text);
+  transform: translateY(-1px);
+}
+
+.mac-lockscreen-otp-actions .mac-lockscreen-back:active:not(:disabled),
+.mac-lockscreen-resend:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.mac-lockscreen-resend:disabled,
+.mac-lockscreen-otp-actions .mac-lockscreen-back:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}

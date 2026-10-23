@@ -1,0 +1,108 @@
+/* Trash is a system Folder in the root Finder view, not a persisted category.
+   Keep the member state visible while making the permission boundary explicit. */
+
+.wiki-explorer-tool-content {
+  min-width: 0;
+  margin-top: 24px;
+}
+
+@media (max-width: 1024px) {
+  .wiki-root-page .wiki-directory-items,
+  .wiki-app-shell .wiki-directory-items {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 720px) {
+
+  .wiki-root-page .wiki-directory-items,
+  .wiki-app-shell .wiki-directory-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    padding: 12px !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .wiki-root-page .wiki-directory-items,
+.wiki-app-shell .wiki-directory-items {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .wiki-root-page .wiki-directory-items,
+  .wiki-app-shell .wiki-directory-items {
+    gap: 10px !important;
+    padding: 10px !important;
+  }
+}
+
+/* Confirmation dialogs use a compact width with deliberate vertical breathing
+   room instead of inheriting the wide admin-command modal geometry. */
+.wiki-admin-command-modal.wiki-confirm-modal {
+  width: min(680px, calc(100vw - 48px));
+  min-height: 0;
+  padding: 24px 26px 22px;
+}
+
+.wiki-admin-command-modal.wiki-confirm-modal .wiki-admin-flow-modal-header {
+  padding-bottom: 18px;
+}
+
+.wiki-admin-command-modal.wiki-confirm-modal .wiki-admin-command-modal-body {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 2px 0;
+}
+
+.wiki-admin-command-modal.wiki-confirm-modal .wiki-admin-flow-modal-header h2 {
+  font-size: clamp(var(--font-size-h2), 3vw, 38px);
+  line-height: 1.08;
+}
+
+.wiki-admin-command-modal.wiki-confirm-modal .wiki-confirm-modal-actions {
+  margin-top: 0;
+  padding-top: 22px;
+}
+
+@media (max-width: 620px) {
+  .wiki-admin-command-modal.wiki-confirm-modal {
+    width: 100%;
+    padding: 18px;
+  }
+
+  .wiki-admin-command-modal.wiki-confirm-modal .wiki-admin-command-modal-body {
+    padding-inline: 0;
+  }
+}
+
+/* Public Archify Wiki introduction. Keep this surface static and separate
+   from the authenticated Finder so it can never inherit workspace data. */
+.wiki-landing-page {
+  --landing-max-width: 1320px;
+  --landing-gutter: clamp(20px, 4.2vw, 56px);
+  --landing-space-1: 8px;
+  --landing-space-2: 12px;
+  --landing-space-3: 18px;
+  --landing-space-4: 24px;
+  --landing-space-5: 32px;
+  --landing-space-6: 48px;
+  --landing-space-7: 72px;
+  --landing-space-8: 104px;
+  min-height: 100dvh;
+  overflow: clip;
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.wiki-landing-page) {
+    scroll-behavior: auto;
+  }
+
+  .wiki-landing-page *,
+  .wiki-landing-page *::before,
+  .wiki-landing-page *::after {
+    animation-duration: 0.01ms;
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+  }
+}

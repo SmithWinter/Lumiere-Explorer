@@ -1,0 +1,129 @@
+.wiki-profile-page-settings .wiki-profile-admin-content .wiki-profile-admin-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-audit-log-modal,
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-admin-workspace-backup-modal {
+  display: flex;
+  min-height: 100%;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-audit-log-modal > .wiki-audit-terminal,
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-admin-workspace-backup-modal > .wiki-audit-terminal {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+.wiki-profile-content-panel.wiki-profile-admin-empty {
+  min-height: 260px;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .wiki-profile-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-profile-sidebar {
+    position: static;
+  }
+
+  .wiki-profile-sidebar-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wiki-profile-sidebar-label {
+    grid-column: 1 / -1;
+  }
+
+  .wiki-profile-sidebar-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .wiki-profile-sidebar-footer .wiki-ghost-button {
+    width: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .wiki-profile-sidebar-nav {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-profile-sidebar-label {
+    grid-column: auto;
+  }
+
+  .wiki-profile-sidebar-footer {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-profile-sidebar-footer .wiki-ghost-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .wiki-profile-trigger-copy strong {
+    max-width: 44vw;
+  }
+
+  .wiki-profile-page {
+    width: min(calc(100% - 28px), 720px);
+  }
+
+  .wiki-profile-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .wiki-audit-terminal-line {
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: 4px 8px;
+  }
+
+  .wiki-audit-terminal-line time,
+  .wiki-audit-terminal-actor,
+  .wiki-audit-terminal-line strong,
+  .wiki-audit-terminal-meta {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 520px) {
+  .wiki-profile-trigger-copy {
+    display: grid;
+    max-width: min(42vw, 210px);
+  }
+
+  .wiki-profile-page {
+    width: min(calc(100% - 28px), 720px);
+    padding-top: 28px;
+  }
+
+  .wiki-profile-hero h1 {
+    font-size: clamp(38px, 13vw, 58px);
+  }
+
+  .wiki-profile-avatar-editor {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .wiki-profile-field-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-profile-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

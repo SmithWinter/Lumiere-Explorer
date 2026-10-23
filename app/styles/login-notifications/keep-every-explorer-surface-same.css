@@ -1,0 +1,102 @@
+/* Keep every Explorer surface on the same macOS Liquid Glass material. The
+   Finder content is intentionally translucent so the desktop wallpaper can
+   provide the depth behind the controls, cards and reader surfaces. */
+.wiki-liquid-glass-window {
+  --wiki-liquid-glass-panel: rgba(255, 255, 255, 0.06);
+  --wiki-liquid-glass-card: rgba(255, 255, 255, 0.052);
+  --wiki-liquid-glass-control: rgba(255, 255, 255, 0.085);
+  --wiki-liquid-glass-highlight: rgba(255, 255, 255, 0.12);
+}
+
+.wiki-liquid-glass-window .mac-finder-titlebar,
+.wiki-liquid-glass-window .mac-settings-titlebar,
+.wiki-liquid-glass-window .mac-reader-titlebar {
+  background: var(--wiki-liquid-glass-titlebar);
+  box-shadow: 0 1px 0 var(--wiki-liquid-glass-highlight) inset;
+}
+
+.wiki-liquid-glass-window .mac-finder-window-body,
+.wiki-liquid-glass-window .mac-reader-window-body {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 32%),
+    var(--wiki-liquid-glass-content);
+}
+
+.mac-finder-window .wiki-directory-browser-toolbar,
+.mac-finder-window .wiki-directory-items,
+.mac-finder-window .wiki-directory-history,
+.mac-finder-window .wiki-directory-breadcrumb,
+.mac-finder-window .wiki-directory-empty {
+  border-color: var(--wiki-liquid-glass-border) !important;
+  background: var(--wiki-liquid-glass-panel) !important;
+  box-shadow: 0 16px 38px var(--wiki-liquid-glass-shadow), 0 1px 0 var(--wiki-liquid-glass-highlight) inset !important;
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+}
+
+.mac-finder-window .wiki-directory-search-field,
+.mac-finder-window .wiki-directory-back,
+.mac-finder-window .wiki-directory-forward {
+  border-color: var(--wiki-liquid-glass-border) !important;
+  background: var(--wiki-liquid-glass-control) !important;
+  box-shadow: 0 1px 0 var(--wiki-liquid-glass-highlight) inset !important;
+  backdrop-filter: blur(20px) saturate(1.18);
+  -webkit-backdrop-filter: blur(20px) saturate(1.18);
+}
+
+.mac-finder-window .wiki-directory-row,
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-select,
+.mac-finder-window .wiki-directory-flow-row,
+.mac-finder-window .wiki-directory-document-row,
+.mac-finder-window .wiki-trash-card {
+  border-color: var(--wiki-liquid-glass-border) !important;
+  background: var(--wiki-liquid-glass-card) !important;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--wiki-liquid-glass-shadow) 72%, transparent), 0 1px 0 var(--wiki-liquid-glass-highlight) inset !important;
+  backdrop-filter: blur(22px) saturate(1.18);
+  -webkit-backdrop-filter: blur(22px) saturate(1.18);
+}
+
+.mac-finder-window .wiki-directory-row:hover,
+.mac-finder-window .wiki-directory-row:focus-within,
+.mac-finder-window .wiki-directory-flow-row:hover,
+.mac-finder-window .wiki-trash-card:hover,
+.mac-finder-window .wiki-trash-card:focus-visible {
+  border-color: var(--accent-line) !important;
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--wiki-liquid-glass-card)) !important;
+  box-shadow: 0 12px 28px var(--interactive-shadow), 0 1px 0 var(--wiki-liquid-glass-highlight) inset !important;
+}
+
+.mac-finder-window .wiki-directory-row.is-selected,
+.mac-finder-window .wiki-directory-flow-row.is-selected,
+.mac-finder-window .wiki-trash-card.is-selected {
+  border-color: var(--accent-line) !important;
+  background: color-mix(in srgb, var(--accent-soft) 86%, var(--wiki-liquid-glass-card)) !important;
+  box-shadow: 0 0 0 1px var(--accent-line), 0 12px 30px var(--interactive-shadow) !important;
+}
+
+.mac-finder-window .wiki-finder-icon-tile,
+.mac-finder-window .wiki-trash-card-icon,
+.mac-finder-window .wiki-directory-document-row > .wiki-directory-document-icon {
+  border-color: color-mix(in srgb, var(--accent-line) 68%, var(--wiki-liquid-glass-border)) !important;
+  background: color-mix(in srgb, var(--accent-soft) 78%, var(--wiki-liquid-glass-card)) !important;
+  box-shadow: 0 1px 0 var(--wiki-liquid-glass-highlight) inset !important;
+}
+
+.mac-reader-window .document-reader-embedded,
+.mac-reader-window .document-reader-embedded-content,
+.mac-reader-window .archify-page-embedded {
+  background: transparent;
+}
+
+.mac-reader-window .document-reader-embedded-toolbar {
+  border-color: var(--wiki-liquid-glass-border);
+  background: var(--wiki-liquid-glass-panel);
+  box-shadow: 0 1px 0 var(--wiki-liquid-glass-highlight) inset;
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+}
+
+.mac-reader-window .document-reader-pdf-shell,
+.mac-reader-window .document-reader-image-shell {
+  background: var(--wiki-liquid-glass-panel);
+}

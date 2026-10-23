@@ -1,0 +1,97 @@
+
+@keyframes mac-lockscreen-auth-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mac-lockscreen-avatar-in {
+  from { opacity: 0; transform: translateY(7px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes mac-lockscreen-halo-breathe {
+  0%, 100% { opacity: 0.72; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.015); }
+}
+
+@keyframes mac-lockscreen-form-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 560px) {
+
+  .mac-lockscreen-stage {
+    align-items: start;
+    padding: 90px 16px max(34px, env(safe-area-inset-bottom));
+  }
+
+  .mac-lockscreen-avatar-wrap,
+  .mac-lockscreen-avatar {
+    width: 96px;
+    height: 96px;
+  }
+
+  .mac-lockscreen-avatar-wrap {
+    margin-bottom: 16px;
+  }
+
+  .mac-lockscreen-avatar-halo {
+    inset: -8px;
+  }
+
+  .mac-lockscreen-auth h1 {
+    font-size: clamp(1.9rem, 9vw, 2.6rem);
+  }
+
+  .mac-lockscreen-input-shell {
+    padding-inline: 13px;
+  }
+
+  .mac-lockscreen-submit {
+    width: 50px;
+    height: 50px;
+  }
+}
+
+@media (max-height: 680px) and (min-width: 561px) {
+  .mac-lockscreen-stage {
+    align-items: start;
+    padding-top: 74px;
+  }
+
+  .mac-lockscreen-avatar-wrap,
+  .mac-lockscreen-avatar {
+    width: 90px;
+    height: 90px;
+  }
+
+  .mac-lockscreen-avatar-wrap {
+    margin-bottom: 13px;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mac-lockscreen-wallpaper,
+  .mac-lockscreen-auth,
+  .mac-lockscreen-avatar-wrap,
+  .mac-lockscreen-avatar-halo,
+  .mac-lockscreen-status,
+  .mac-lockscreen-form {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .mac-lockscreen-input-shell,
+.mac-lockscreen-input-shell > svg,
+.mac-lockscreen-submit,
+.mac-lockscreen-back,
+.mac-lockscreen-home-button {
+    transition-duration: 0.01ms !important;
+  }
+
+  .mac-lockscreen .wiki-spin {
+    animation-duration: 0.01ms !important;
+  }
+}

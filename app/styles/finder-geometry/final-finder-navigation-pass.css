@@ -1,0 +1,254 @@
+/* Final Finder navigation pass: the empty surface owns the complete remaining
+   area, history controls share one segmented footprint, and Trash uses the
+   same path navigation language as the main Finder. */
+.mac-finder-window .mac-finder-titlebar {
+  grid-template-columns: 110px minmax(0, 1fr) 110px;
+}
+
+.mac-finder-window .mac-finder-title strong {
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.mac-finder-window .mac-finder-title span {
+  color: rgba(236, 243, 255, 0.62);
+  font-family: var(--font-sans), "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.mac-finder-window .wiki-directory-tree,
+.mac-finder-window .wiki-directory-items {
+  width: 100% !important;
+  align-self: stretch !important;
+}
+
+.mac-finder-window .wiki-directory-items.is-empty {
+  display: flex !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+}
+
+.mac-finder-window .wiki-directory-items.is-empty .wiki-directory-empty-overlay {
+  display: flex !important;
+  flex-direction: column;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+  align-self: stretch !important;
+  align-items: center;
+  justify-content: center;
+  margin: 0 !important;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.wiki-root-page .wiki-directory-history,
+.wiki-app-shell .wiki-directory-history,
+.mac-finder-window .wiki-trash-history {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 360px);
+  min-width: 320px;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: 3px;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.wiki-root-page .wiki-directory-history > button,
+.wiki-app-shell .wiki-directory-history > button,
+.mac-finder-window .wiki-trash-history > button {
+  display: inline-flex;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 42px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--text-soft);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  line-height: 1;
+  opacity: 1;
+}
+
+.wiki-root-page .wiki-directory-history > button:disabled,
+.wiki-app-shell .wiki-directory-history > button:disabled,
+.mac-finder-window .wiki-trash-history > button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.55;
+}
+
+.wiki-root-page .wiki-directory-history > button:hover:not(:disabled),
+.wiki-root-page .wiki-directory-history > button:focus-visible,
+.wiki-app-shell .wiki-directory-history > button:hover:not(:disabled),
+.wiki-app-shell .wiki-directory-history > button:focus-visible,
+.mac-finder-window .wiki-trash-history > button:hover:not(:disabled),
+.mac-finder-window .wiki-trash-history > button:focus-visible {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  outline: none;
+}
+
+.mac-finder-window .wiki-trash-navigation {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 24px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mac-finder-window .wiki-trash-breadcrumb {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 86%, transparent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.mac-finder-window .wiki-trash-breadcrumb > button,
+.mac-finder-window .wiki-trash-breadcrumb-segment {
+  display: inline-flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.mac-finder-window .wiki-trash-breadcrumb > button,
+.mac-finder-window .wiki-trash-breadcrumb-segment > button {
+  min-height: 38px;
+  max-width: min(280px, 32vw);
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: var(--font-size-body);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mac-finder-window .wiki-trash-breadcrumb > button.is-current,
+.mac-finder-window .wiki-trash-breadcrumb-segment > button.is-current {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.mac-finder-window .wiki-trash-breadcrumb > button:hover,
+.mac-finder-window .wiki-trash-breadcrumb > button:focus-visible,
+.mac-finder-window .wiki-trash-breadcrumb-segment > button:hover,
+.mac-finder-window .wiki-trash-breadcrumb-segment > button:focus-visible {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  outline: none;
+}
+
+.mac-finder-window .wiki-trash-breadcrumb button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mac-finder-window .wiki-trash-breadcrumb-segment > svg {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+}
+
+.mac-finder-window .wiki-trash-list.is-empty {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
+
+.mac-finder-window .wiki-trash-directory-empty {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.055), rgba(10, 17, 32, 0.36));
+  color: var(--text-soft);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.mac-finder-window .wiki-trash-directory-empty svg {
+  color: var(--accent);
+}
+
+.mac-finder-window .wiki-trash-directory-empty strong {
+  color: var(--text);
+  font-size: var(--font-size-body);
+}
+
+.mac-finder-window .wiki-trash-directory-empty span {
+  color: var(--text-muted);
+  font-size: var(--font-size-body);
+}
+
+.mac-finder-window .wiki-trash-modal > .wiki-trash-empty {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+@media (max-width: 720px) {
+  .wiki-root-page .wiki-directory-history,
+  .wiki-app-shell .wiki-directory-history,
+  .mac-finder-window .wiki-trash-history {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .mac-finder-window .wiki-trash-navigation {
+    flex-wrap: wrap;
+  }
+
+  .mac-finder-window .wiki-trash-breadcrumb {
+    width: 100%;
+    flex-basis: 100%;
+  }
+}

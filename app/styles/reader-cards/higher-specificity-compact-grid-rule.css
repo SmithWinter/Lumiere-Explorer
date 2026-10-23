@@ -1,0 +1,48 @@
+/* The higher-specificity compact-grid rule also needs the same fixed row
+   contract; otherwise the older square-card rule makes Folder/Archify taller
+   than the PDF cards when the Finder has an active directory. */
+.mac-finder-window .wiki-directory-items:not(.is-empty) {
+  grid-auto-rows: 148px !important;
+}
+
+.mac-finder-window .wiki-directory-items:not(.is-empty) > .wiki-directory-row,
+.mac-finder-window .wiki-directory-items:not(.is-empty) > .wiki-directory-flow-row {
+  height: 148px !important;
+  min-height: 148px !important;
+  max-height: 148px !important;
+  aspect-ratio: auto !important;
+  align-self: start !important;
+}
+
+.mac-finder-window .wiki-directory-row,
+.mac-finder-window .wiki-directory-flow-row {
+  cursor: pointer !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  align-self: stretch !important;
+  box-sizing: border-box !important;
+}
+
+.mac-finder-window .wiki-directory-flow-row > .wiki-directory-checkbox {
+  position: absolute !important;
+  top: 10px !important;
+  right: 10px !important;
+  left: auto !important;
+  z-index: 2 !important;
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 7px !important;
+  cursor: pointer !important;
+}
+
+.mac-finder-window .wiki-directory-select {
+  height: 100% !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 520px) {
+  .mac-finder-window .wiki-directory-items {
+    grid-auto-rows: 148px !important;
+  }
+}

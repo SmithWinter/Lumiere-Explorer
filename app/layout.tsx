@@ -4,27 +4,10 @@ import Script from "next/script";
 
 import { WikiQueryProvider } from "@/components/wiki-query-provider";
 import { WikiToaster } from "@/components/wiki-toaster";
-// Tokens and reset first. The order of the style imports below is the cascade:
+// Tokens and reset first. styles/index.css lists every stylesheet in cascade order:
 // later files intentionally override earlier ones, so do not sort them.
 import "./globals.css";
-import "./styles/documents.css";
-import "./styles/drive-surfaces.css";
-import "./styles/workspace-base.css";
-import "./styles/finder.css";
-import "./styles/upload.css";
-import "./styles/explorer-header.css";
-import "./styles/settings-profile.css";
-import "./styles/login.css";
-import "./styles/desktop-shell.css";
-import "./styles/finder-geometry.css";
-import "./styles/terminal-admin.css";
-import "./styles/trash.css";
-import "./styles/login-notifications.css";
-import "./styles/windows.css";
-import "./styles/bootloader.css";
-import "./styles/landing.css";
-import "./styles/reader-cards.css";
-import "./styles/totp.css";
+import "./styles/index.css";
 
 const geist = Geist({
   variable: "--font-sans",

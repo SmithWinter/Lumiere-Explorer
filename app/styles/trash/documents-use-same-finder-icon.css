@@ -1,0 +1,88 @@
+/* Documents use the same Finder icon-view composition as folders. */
+.mac-finder-window .wiki-directory-document-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 184px !important;
+  height: auto !important;
+  box-sizing: border-box !important;
+  gap: 0 !important;
+  padding: 10px !important;
+  align-self: start !important;
+  overflow: visible !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 12px !important;
+  background: var(--card-surface) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.mac-finder-window .wiki-directory-document-row > .wiki-directory-document-icon {
+  display: grid !important;
+  width: 60px !important;
+  height: 60px !important;
+  flex: 0 0 60px !important;
+  place-items: center !important;
+  align-self: flex-start !important;
+  margin: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--icon-flow) !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+.mac-finder-window .wiki-directory-document-row > .wiki-directory-document-icon > svg {
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
+}
+
+.mac-finder-window .wiki-directory-document-row:hover > .wiki-directory-document-icon,
+.mac-finder-window .wiki-directory-document-row:focus-within > .wiki-directory-document-icon,
+.mac-finder-window .wiki-directory-document-row.is-selected > .wiki-directory-document-icon {
+  border-color: var(--accent-line) !important;
+  background: var(--accent-soft) !important;
+  color: var(--icon-active) !important;
+}
+
+.mac-finder-window .wiki-directory-document-row > .wiki-directory-flow-copy {
+  display: grid !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin-top: 8px !important;
+  gap: 3px !important;
+  justify-items: center !important;
+  text-align: center !important;
+}
+
+.mac-finder-window .wiki-directory-document-row > .wiki-directory-flow-copy > strong {
+  display: -webkit-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  color: var(--text) !important;
+  font-size: var(--font-size-body) !important;
+  font-weight: 750 !important;
+  line-height: 1.2 !important;
+  text-align: center !important;
+  text-overflow: ellipsis !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  line-clamp: 2 !important;
+}
+
+.mac-finder-window .wiki-directory-document-row > .wiki-directory-flow-copy > small {
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-align: center !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}

@@ -1,0 +1,220 @@
+/* Finder and Trash share a compact square item container; the border wraps the
+   icon, checkbox and label instead of leaving the grid cell visually empty. */
+.mac-finder-window .wiki-directory-items:not(.is-empty) {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 136px)) !important;
+  grid-auto-rows: auto !important;
+  align-items: start !important;
+  justify-content: start !important;
+  gap: 8px !important;
+}
+
+.mac-finder-window .wiki-directory-row,
+.mac-finder-window .wiki-trash-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  height: auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  aspect-ratio: 1 / 1 !important;
+  padding: 10px !important;
+  align-self: start !important;
+  box-sizing: border-box !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 12px !important;
+  background: var(--card-surface) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  overflow: visible !important;
+}
+
+.mac-finder-window .wiki-trash-card {
+  position: relative !important;
+  gap: 0 !important;
+  justify-content: flex-start !important;
+}
+
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-checkbox,
+.mac-finder-window .wiki-trash-card-checkbox {
+  position: absolute !important;
+  top: 10px !important;
+  right: 10px !important;
+  left: auto !important;
+  z-index: 2 !important;
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 7px !important;
+}
+
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-select {
+  display: grid !important;
+  align-self: flex-start !important;
+  width: 64px !important;
+  height: 64px !important;
+  min-height: 64px !important;
+  flex: 0 0 64px !important;
+  grid-template-columns: 1fr !important;
+  grid-template-rows: 1fr !important;
+  place-items: center !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 12px !important;
+  background: var(--card-surface) !important;
+  color: inherit !important;
+  transform: none !important;
+}
+
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-select .wiki-finder-icon-tile {
+  width: 60px !important;
+  height: 60px !important;
+  flex: 0 0 60px !important;
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-select .wiki-finder-icon-tile > svg,
+.mac-finder-window .wiki-trash-card-icon > svg {
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
+}
+
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-folder-copy,
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-count {
+  width: 100% !important;
+  min-width: 0 !important;
+  text-align: center !important;
+}
+
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-folder-copy {
+  margin-top: 8px !important;
+  gap: 3px !important;
+  justify-items: center !important;
+}
+
+.mac-finder-window .wiki-directory-category-row > .wiki-directory-count {
+  margin-top: 0 !important;
+}
+
+.mac-finder-window .wiki-directory-row:hover,
+.mac-finder-window .wiki-directory-row:focus-within,
+.mac-finder-window .wiki-trash-card:hover,
+.mac-finder-window .wiki-trash-card:focus-visible {
+  border-color: var(--accent-line) !important;
+  background: var(--accent-soft) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.mac-finder-window .wiki-directory-row.is-selected,
+.mac-finder-window .wiki-trash-card.is-selected {
+  border-color: var(--accent-line) !important;
+  background: var(--accent-soft) !important;
+}
+
+.mac-finder-window .wiki-directory-category-row:hover > .wiki-directory-select,
+.mac-finder-window .wiki-directory-category-row:focus-within > .wiki-directory-select,
+.mac-finder-window .wiki-directory-category-row.is-selected > .wiki-directory-select,
+.mac-finder-window .wiki-trash-card:hover .wiki-trash-card-icon,
+.mac-finder-window .wiki-trash-card:focus-visible .wiki-trash-card-icon,
+.mac-finder-window .wiki-trash-card.is-selected .wiki-trash-card-icon {
+  border-color: var(--accent-line) !important;
+  background: var(--accent-soft) !important;
+}
+
+.mac-finder-window .wiki-trash-card-icon {
+  width: 64px !important;
+  height: 64px !important;
+  flex: 0 0 64px !important;
+  border-radius: 12px !important;
+  transform: none !important;
+}
+
+.mac-finder-window .wiki-trash-card-top {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 64px !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+}
+
+.mac-finder-window .wiki-trash-card-checkbox {
+  width: 24px !important;
+  height: 24px !important;
+  flex: 0 0 24px !important;
+  border-radius: 7px !important;
+}
+
+.mac-finder-window .wiki-trash-card-main {
+  width: 100% !important;
+  gap: 3px !important;
+  justify-items: center !important;
+  text-align: center !important;
+}
+
+.mac-finder-window .wiki-trash-card-main strong,
+.mac-finder-window .wiki-trash-card-main span,
+.mac-finder-window .wiki-trash-card-main small {
+  width: 100% !important;
+}
+
+/* Trash folders use the same two-line copy as Finder folders: name first,
+   recursive file count second. Location and deletion metadata stay available
+   to search/navigation but do not compete with the icon-view card. */
+.mac-finder-window .wiki-trash-card-folder-copy {
+  display: grid !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin-top: 8px !important;
+  gap: 3px !important;
+  justify-items: center !important;
+  text-align: center !important;
+}
+
+.mac-finder-window .wiki-trash-card-folder-copy strong,
+.mac-finder-window .wiki-trash-card-count {
+  width: 100% !important;
+  min-width: 0 !important;
+  text-align: center !important;
+}
+
+.mac-finder-window .wiki-trash-card-folder-copy strong {
+  overflow: hidden;
+  color: var(--text) !important;
+  font-size: var(--font-size-body) !important;
+  font-weight: 750;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mac-finder-window .wiki-trash-card-count {
+  margin-top: 3px !important;
+  color: var(--text-muted) !important;
+  font-family: var(--mono);
+  font-size: 12px !important;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+@media (max-width: 1240px) {
+  .mac-finder-window .wiki-directory-items:not(.is-empty) {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 136px)) !important;
+  }
+}
+
+@media (max-width: 620px) {
+  .mac-finder-window .wiki-directory-items:not(.is-empty) {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 136px)) !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .mac-finder-window .wiki-directory-items:not(.is-empty) {
+    grid-template-columns: minmax(128px, 136px) !important;
+  }
+}

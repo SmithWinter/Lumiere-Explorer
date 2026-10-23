@@ -1,0 +1,203 @@
+/* Finder window geometry: the browser surface owns the remaining window height
+   while its toolbar stays fixed and the item surface expands below it. */
+.mac-finder-window .mac-finder-window-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.mac-finder-window .mac-finder-content,
+.mac-finder-window .wiki-tree-home-layout,
+.mac-finder-window .wiki-tree-home-layout > .wiki-app-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.mac-finder-window .wiki-tree-home-layout > .wiki-app-main {
+  min-height: 0;
+}
+
+.mac-finder-window .wiki-content-section,
+.mac-finder-window .wiki-explorer-tool-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.mac-finder-window .wiki-directory-tree {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.mac-finder-window .wiki-directory-items {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  align-content: start;
+}
+
+.mac-finder-window .wiki-directory-items.is-empty {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.mac-finder-window .wiki-directory-items.is-empty .wiki-directory-empty-overlay {
+  width: 100%;
+  min-height: 0 !important;
+  flex: 1 1 auto;
+}
+
+/* Back/Forward are one native-looking segmented control: equal footprints,
+   shared alignment and a readable disabled state. */
+.wiki-root-page .wiki-directory-history,
+.wiki-app-shell .wiki-directory-history {
+  align-items: stretch;
+}
+
+.wiki-root-page .wiki-directory-back,
+.wiki-root-page .wiki-directory-forward,
+.wiki-app-shell .wiki-directory-back,
+.wiki-app-shell .wiki-directory-forward {
+  width: 136px;
+  min-width: 136px;
+  min-height: 42px;
+  box-sizing: border-box;
+  line-height: 1;
+}
+
+.wiki-root-page .wiki-directory-back:disabled,
+.wiki-root-page .wiki-directory-forward:disabled,
+.wiki-app-shell .wiki-directory-back:disabled,
+.wiki-app-shell .wiki-directory-forward:disabled {
+  color: var(--text-muted);
+  opacity: 0.58;
+}
+
+/* Trash is a Finder icon view. The hierarchy is retained in the row order,
+   level metadata and original location text, but no parent card owns the grid
+   and no inline action buttons compete with the file icons. */
+.mac-finder-window .wiki-admin-command-page.wiki-trash-modal {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.mac-finder-window .wiki-trash-list {
+  max-height: none;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.mac-finder-window .wiki-trash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 210px));
+  align-content: start;
+  justify-content: start;
+  gap: 14px;
+}
+
+.mac-finder-window .wiki-trash-card {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 176px;
+  box-sizing: border-box;
+  align-content: start;
+  gap: 11px;
+  margin-inline-start: calc(var(--wiki-trash-depth, 0) * 14px);
+  padding: 14px;
+  border: 1px solid var(--wiki-border, rgba(255, 255, 255, 0.1));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface-soft) 82%, transparent);
+  color: var(--text);
+  cursor: default;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.mac-finder-window .wiki-trash-card:hover,
+.mac-finder-window .wiki-trash-card:focus-visible {
+  border-color: var(--accent-line);
+  background: color-mix(in srgb, var(--accent-soft) 64%, var(--surface-soft));
+  box-shadow: 0 14px 30px var(--interactive-shadow);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.mac-finder-window .wiki-trash-card[data-trash-kind="category"] {
+  background: color-mix(in srgb, var(--accent-soft) 36%, var(--surface-soft));
+  cursor: pointer;
+}
+
+.mac-finder-window .wiki-trash-card-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid var(--accent-line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent-soft) 74%, transparent);
+  color: var(--accent);
+}
+
+.mac-finder-window .wiki-trash-card-main {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 4px;
+}
+
+.mac-finder-window .wiki-trash-card-main strong,
+.mac-finder-window .wiki-trash-card-main span,
+.mac-finder-window .wiki-trash-card-main small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mac-finder-window .wiki-trash-card-main strong {
+  font-size: var(--font-size-body);
+  line-height: 1.2;
+}
+
+.mac-finder-window .wiki-trash-card-main span,
+.mac-finder-window .wiki-trash-card-main small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mac-finder-window .wiki-trash-card-busy {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  color: var(--accent);
+}
+
+@media (max-width: 720px) {
+  .wiki-root-page .wiki-directory-back,
+  .wiki-root-page .wiki-directory-forward,
+  .wiki-app-shell .wiki-directory-back,
+  .wiki-app-shell .wiki-directory-forward {
+    min-width: 0;
+    width: auto;
+    flex: 1 1 0;
+  }
+
+  .mac-finder-window .wiki-trash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .mac-finder-window .wiki-trash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

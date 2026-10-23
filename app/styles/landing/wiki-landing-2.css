@@ -1,0 +1,202 @@
+.wiki-landing-onboarding-roadmap-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--onboarding-line-strong);
+  border-radius: 50%;
+  background: rgba(7, 17, 34, 0.8);
+  color: var(--onboarding-muted);
+  font-family: var(--mono), "SFMono-Regular", Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.wiki-landing-onboarding-roadmap-item.is-current .wiki-landing-onboarding-roadmap-node {
+  border-color: var(--onboarding-accent);
+  background: var(--onboarding-accent);
+  color: #06111e;
+  box-shadow: 0 0 0 5px rgba(115, 212, 255, 0.1), 0 0 22px rgba(115, 212, 255, 0.32);
+}
+
+.wiki-landing-onboarding-roadmap-item.is-next .wiki-landing-onboarding-roadmap-node {
+  border-color: rgba(155, 132, 255, 0.72);
+  color: #c2b9ff;
+}
+
+.wiki-landing-onboarding-roadmap-item.is-later .wiki-landing-onboarding-roadmap-node {
+  border-color: rgba(255, 195, 91, 0.65);
+  color: #ffd77b;
+}
+
+.wiki-landing-onboarding-roadmap-content {
+  min-width: 0;
+}
+
+.wiki-landing-onboarding-roadmap-meta {
+  gap: 10px;
+  color: var(--onboarding-accent);
+  font-family: var(--mono), "SFMono-Regular", Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wiki-landing-onboarding-roadmap-meta span:last-child {
+  color: var(--onboarding-muted);
+  letter-spacing: 0.04em;
+  text-align: right;
+}
+
+.wiki-landing-onboarding-roadmap-content h2 {
+  margin: 4px 0 0;
+  color: var(--onboarding-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.wiki-landing-onboarding-roadmap-content p {
+  max-width: 50ch;
+  margin: 4px 0 0;
+  color: var(--onboarding-soft);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.wiki-landing-onboarding-roadmap-footer {
+  position: relative;
+  z-index: 1;
+  justify-content: flex-start;
+  gap: 7px;
+  color: var(--onboarding-muted);
+  font-size: 9px;
+}
+
+.wiki-landing-onboarding-roadmap-footer span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffd05c;
+  box-shadow: 0 0 12px rgba(255, 208, 92, 0.42);
+}
+
+.wiki-landing-onboarding-footer {
+  display: flex;
+  flex: 0 0 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 22px;
+  border-top: 1px solid var(--onboarding-line);
+  color: var(--onboarding-muted);
+  font-family: var(--mono), "SFMono-Regular", Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wiki-landing-onboarding-progress {
+  display: flex;
+  width: min(180px, 30vw);
+  gap: 4px;
+}
+
+.wiki-landing-onboarding-progress span {
+  height: 3px;
+  flex: 1;
+  border-radius: 999px;
+  background: var(--onboarding-line);
+}
+
+.wiki-landing-onboarding-progress span.is-active {
+  background: var(--onboarding-accent);
+}
+
+@keyframes wiki-landing-onboarding-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-landing-onboarding-copy.is-step-forward,
+  .wiki-landing-onboarding-copy.is-step-backward,
+  .wiki-landing-onboarding-preview.is-step-forward,
+  .wiki-landing-onboarding-preview.is-step-backward {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .wiki-landing-onboarding-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .wiki-landing-onboarding-steps {
+    padding: 18px 22px 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--onboarding-line);
+  }
+
+  .wiki-landing-onboarding-steps-heading p,
+  .wiki-landing-onboarding-private-note {
+    display: none;
+  }
+
+  .wiki-landing-onboarding-steps ol {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 14px;
+  }
+
+  .wiki-landing-onboarding-steps button {
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 7px;
+    min-height: 38px;
+    padding-inline: 7px;
+    font-size: 11px;
+  }
+
+  .wiki-landing-onboarding-step-icon {
+    display: none;
+  }
+
+  .wiki-landing-onboarding-panel {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 24px;
+    padding: 24px;
+  }
+
+  .wiki-landing-onboarding-copy h1 {
+    font-size: clamp(2.35rem, 6vw, 4.2rem);
+  }
+
+  .wiki-landing-onboarding-copy > p {
+    margin-top: 12px;
+    font-size: 13px;
+  }
+
+  .wiki-landing-onboarding-actions {
+    margin-top: 18px;
+  }
+
+  .wiki-landing-onboarding-preview-window img {
+    max-height: min(38vh, 320px);
+  }
+
+  .wiki-landing-onboarding-roadmap {
+    height: min(38vh, 320px);
+  }
+}

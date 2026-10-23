@@ -1,0 +1,281 @@
+.wiki-upload-queue-list {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  max-height: 280px;
+  min-height: 190px;
+  overflow-y: auto;
+  padding-right: 3px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.wiki-upload-queue-empty {
+  display: grid;
+  min-height: 190px;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.wiki-upload-queue-empty svg {
+  color: var(--text-faint);
+}
+
+.wiki-upload-queue-empty strong {
+  color: var(--text-soft);
+  font-size: 14px;
+}
+
+.wiki-upload-queue-empty span {
+  max-width: 30ch;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.wiki-upload-queue-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-soft);
+}
+
+.wiki-upload-queue-row.is-ready,
+.wiki-upload-queue-row.is-queued {
+  border-color: color-mix(in srgb, var(--accent-line) 68%, var(--line));
+}
+
+.wiki-upload-queue-row.is-stored {
+  border-color: color-mix(in srgb, #83d7a1 48%, var(--line));
+  background: color-mix(in srgb, #83d7a1 6%, var(--surface-soft));
+}
+
+.wiki-upload-queue-row.is-invalid,
+.wiki-upload-queue-row.is-failed,
+.wiki-upload-queue-row.is-skipped {
+  border-color: color-mix(in srgb, #ff9c9c 42%, var(--line));
+}
+
+.wiki-upload-queue-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wiki-upload-queue-row.is-stored .wiki-upload-queue-icon {
+  background: color-mix(in srgb, #83d7a1 12%, var(--surface-soft));
+  color: #83d7a1;
+}
+
+.wiki-upload-queue-row.is-invalid .wiki-upload-queue-icon,
+.wiki-upload-queue-row.is-failed .wiki-upload-queue-icon,
+.wiki-upload-queue-row.is-skipped .wiki-upload-queue-icon {
+  background: color-mix(in srgb, #ff9c9c 10%, var(--surface-soft));
+  color: #ff9c9c;
+}
+
+.wiki-upload-queue-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.wiki-upload-queue-copy strong,
+.wiki-upload-queue-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-upload-queue-copy strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.wiki-upload-queue-copy span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.wiki-upload-queue-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.wiki-upload-queue-row.is-ready .wiki-upload-queue-state,
+.wiki-upload-queue-row.is-queued .wiki-upload-queue-state {
+  color: var(--accent-hover);
+}
+
+.wiki-upload-queue-row.is-stored .wiki-upload-queue-state {
+  color: #83d7a1;
+}
+
+.wiki-upload-queue-row.is-invalid .wiki-upload-queue-state,
+.wiki-upload-queue-row.is-failed .wiki-upload-queue-state,
+.wiki-upload-queue-row.is-skipped .wiki-upload-queue-state {
+  color: #ffb0b0;
+}
+
+.wiki-upload-queue-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wiki-upload-queue-action,
+.wiki-upload-queue-remove {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.wiki-upload-queue-action:hover:not(:disabled),
+.wiki-upload-queue-action:focus-visible,
+.wiki-upload-queue-remove:hover:not(:disabled),
+.wiki-upload-queue-remove:focus-visible {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+  outline: none;
+}
+
+.wiki-upload-queue-remove {
+  width: 30px;
+  padding: 0;
+}
+
+.wiki-upload-queue-spacer {
+  width: 74px;
+}
+
+.wiki-upload-progress-card {
+  display: grid;
+  gap: 7px;
+  padding: 11px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+
+.wiki-upload-progress-heading,
+.wiki-upload-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wiki-upload-progress-heading {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.wiki-upload-progress-heading span,
+.wiki-upload-progress-meta {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.wiki-upload-progress-card progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+
+.wiki-upload-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 28px 22px;
+  border-top: 1px solid var(--line);
+}
+
+.wiki-upload-footer-summary {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.wiki-upload-footer-summary span {
+  color: var(--text-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.wiki-upload-footer-summary strong {
+  max-width: 30ch;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-upload-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.wiki-upload-footer-actions > form {
+  display: flex;
+  margin: 0;
+}
+
+.wiki-unified-upload-redesign .wiki-unified-upload-preview {
+  padding: 22px 28px 28px;
+}
+
+.wiki-unified-upload-redesign .wiki-unified-upload-preview-toolbar {
+  min-height: 38px;
+}
+
+.wiki-unified-upload-redesign .wiki-unified-upload-preview-toolbar strong {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+@media (max-width: 860px) {
+  .wiki-unified-upload-redesign {
+    width: min(100%, calc(100vw - 28px));
+  }
+
+  .wiki-upload-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-upload-queue-list {
+    max-height: 250px;
+  }
+}

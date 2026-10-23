@@ -1,0 +1,300 @@
+/* The Explorer header is the single home for account and workspace actions. */
+.wiki-profile-trigger {
+  display: inline-flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 9px 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: var(--font-sans), "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.wiki-profile-trigger:hover,
+.wiki-profile-trigger:focus-visible {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+  outline: none;
+}
+
+.wiki-profile-trigger > svg {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  padding: 5px;
+  border: 1px solid var(--accent-line);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wiki-profile-trigger-avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border: 1px solid var(--accent-line);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.wiki-profile-trigger-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.wiki-profile-trigger-copy strong {
+  max-width: min(34vw, 320px);
+  overflow: hidden;
+  color: inherit;
+  font-family: var(--font-sans), "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-profile-trigger-copy > small:not(.wiki-role-badge) {
+  max-width: min(34vw, 320px);
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-profile-trigger-copy .wiki-role-badge {
+  justify-self: start;
+}
+
+.wiki-profile-page {
+  width: min(calc(100% - 40px), 1320px);
+  margin: 0 auto;
+  padding: clamp(34px, 5vw, 66px) 0 32px;
+  font-family: var(--font-sans), "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.wiki-profile-hero {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 0 0 30px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wiki-profile-hero::before {
+  position: absolute;
+  top: 0;
+  bottom: 30px;
+  left: 0;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 28%, transparent);
+  content: "";
+}
+
+.wiki-profile-hero h1 {
+  margin: 12px 0 12px;
+  color: var(--text);
+  font-size: clamp(var(--font-size-h1), 5vw, 72px);
+  letter-spacing: -0.08em;
+  line-height: 0.92;
+}
+
+.wiki-profile-hero p:not(.wiki-eyebrow) {
+  max-width: 680px;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.wiki-profile-back-link {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.wiki-profile-card {
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-soft) 96%, var(--accent) 4%), var(--surface-soft));
+  box-shadow: 0 22px 60px color-mix(in srgb, #000 14%, transparent);
+}
+
+.wiki-profile-editor-card {
+  display: grid;
+  gap: 22px;
+  padding: clamp(20px, 3vw, 32px);
+}
+
+.wiki-profile-card-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.wiki-profile-card-heading h2 {
+  margin: 6px 0 0;
+  color: var(--text);
+  font-size: clamp(var(--font-size-h2), 3vw, 38px);
+  letter-spacing: -0.05em;
+}
+
+.wiki-profile-card-heading > small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.wiki-role-badge-large {
+  padding: 6px 9px;
+  font-size: 9px;
+}
+
+.wiki-profile-form {
+  display: grid;
+  gap: 20px;
+}
+
+.wiki-profile-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.wiki-profile-avatar-editor {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field-surface);
+}
+
+.wiki-profile-avatar-preview {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--accent-line);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wiki-profile-avatar-preview {
+  width: 112px;
+  height: 112px;
+}
+
+.wiki-profile-avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wiki-profile-avatar-editor > div:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.wiki-profile-avatar-editor strong {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.wiki-profile-avatar-editor p,
+.wiki-profile-avatar-editor small {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.wiki-profile-file-button {
+  position: relative;
+  justify-self: start;
+  min-height: 40px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.wiki-profile-file-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wiki-profile-locked-field {
+  display: grid;
+}
+
+.wiki-profile-locked-label {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+}
+
+.wiki-profile-locked-label > svg {
+  color: var(--text-muted);
+  flex: 0 0 auto;
+}
+
+.wiki-profile-locked-field input {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.wiki-profile-locked-field input:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--field-surface) 78%, var(--surface));
+  color: var(--text-soft);
+}
+
+.wiki-profile-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.wiki-profile-admin-panel {
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.wiki-profile-admin-empty {
+  display: grid;
+  min-height: 126px;
+  place-items: center;
+  gap: 8px;
+  padding: 22px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--field-surface) 72%, transparent);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.wiki-profile-admin-empty svg {
+  color: var(--accent);
+}

@@ -1,0 +1,226 @@
+/* Trash selection and destructive confirmation share the Finder/terminal
+   language without letting controls change the icon-grid geometry. */
+
+.wiki-trash-select-all {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface-soft) 84%, transparent);
+  color: var(--text-soft);
+  cursor: pointer;
+  font-size: var(--font-size-body);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.wiki-trash-select-all input,
+.wiki-trash-card-checkbox input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.wiki-trash-select-all small {
+  color: var(--text-muted);
+  font-size: calc(var(--font-size-body) - 2px);
+  font-weight: 500;
+}
+
+.mac-finder-window .wiki-trash-selection-button {
+  min-height: 36px;
+  gap: 6px;
+  padding-inline: 10px;
+  border-radius: 9px;
+  font-size: calc(var(--font-size-body) - 2px);
+  white-space: nowrap;
+}
+
+.mac-finder-window .wiki-trash-card {
+  position: relative;
+  padding: 28px 8px 10px;
+}
+
+.mac-finder-window .wiki-trash-card-checkbox {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid rgba(130, 219, 238, 0.28);
+  border-radius: 7px;
+  background: rgba(7, 14, 22, 0.64);
+  opacity: 1;
+  transition: opacity 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.mac-finder-window .wiki-trash-card.is-selected {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.mac-finder-window .wiki-trash-card.is-selected .wiki-trash-card-checkbox {
+  border-color: var(--accent-line);
+  background: color-mix(in srgb, var(--accent-soft) 78%, var(--surface));
+}
+
+.mac-finder-window .wiki-trash-card-main strong {
+  font-size: var(--font-size-body);
+  line-height: 1.25;
+}
+
+.mac-finder-window .wiki-trash-card-main span,
+.mac-finder-window .wiki-trash-card-main small {
+  font-size: calc(var(--font-size-body) - 2px);
+  line-height: 1.35;
+}
+
+.mac-finder-window .wiki-trash-history > button,
+.wiki-root-page .wiki-directory-history > button,
+.wiki-app-shell .wiki-directory-history > button {
+  display: grid !important;
+  align-items: center;
+  gap: 7px;
+}
+
+.mac-finder-window .wiki-trash-history > .wiki-directory-back,
+.wiki-root-page .wiki-directory-history > .wiki-directory-back,
+.wiki-app-shell .wiki-directory-history > .wiki-directory-back {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+.mac-finder-window .wiki-trash-history > .wiki-directory-forward,
+.wiki-root-page .wiki-directory-history > .wiki-directory-forward,
+.wiki-app-shell .wiki-directory-history > .wiki-directory-forward {
+  grid-template-columns: minmax(0, 1fr) 20px;
+}
+
+.mac-finder-window .wiki-trash-history > button > svg,
+.wiki-root-page .wiki-directory-history > button > svg,
+.wiki-app-shell .wiki-directory-history > button > svg {
+  justify-self: center;
+}
+
+.mac-finder-window .wiki-trash-history > button > span,
+.wiki-root-page .wiki-directory-history > button > span,
+.wiki-app-shell .wiki-directory-history > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mac-finder-window .wiki-trash-breadcrumb-segment {
+  gap: 4px;
+}
+
+.wiki-category-delete-terminal {
+  min-height: 240px;
+  max-height: min(520px, 58dvh);
+}
+
+.wiki-category-delete-terminal-output {
+  gap: 10px;
+  padding: 10px 0 0;
+}
+
+.wiki-category-delete-terminal .wiki-category-delete-warning {
+  margin: 0 12px;
+  border-color: rgba(255, 156, 156, 0.42);
+  background: rgba(184, 72, 85, 0.14);
+}
+
+.wiki-category-delete-terminal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 12px 8px;
+  border-bottom: 1px solid rgba(130, 219, 238, 0.12);
+}
+
+.wiki-category-delete-terminal-heading strong {
+  color: #e5fbff;
+  font-size: 11px;
+}
+
+.wiki-category-delete-terminal-heading span {
+  color: #8fb2ba;
+  font-size: 10px;
+  text-align: right;
+}
+
+.wiki-category-delete-terminal-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wiki-category-delete-terminal-row {
+  display: grid;
+  grid-template-columns: 14px 18px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  min-height: 40px;
+  padding-top: 8px;
+  padding-right: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(130, 219, 238, 0.08);
+}
+
+.wiki-category-delete-terminal-row > svg {
+  color: #71d5ff;
+}
+
+.wiki-category-delete-terminal-row > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.wiki-category-delete-terminal-row strong,
+.wiki-category-delete-terminal-row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-category-delete-terminal-row strong {
+  color: #e5fbff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.wiki-category-delete-terminal-row small {
+  color: #8fb2ba;
+  font-size: 10px;
+}
+
+@media (max-width: 620px) {
+  .wiki-category-delete-terminal-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .wiki-category-delete-terminal-heading span {
+    text-align: left;
+  }
+
+  .mac-finder-window .wiki-trash-selection-button,
+  .wiki-trash-select-all {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

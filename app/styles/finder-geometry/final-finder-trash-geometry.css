@@ -1,0 +1,281 @@
+/* Final Finder/Trash geometry: keep every icon card on one shared visual grid.
+   This block intentionally comes last so the compact icon view wins over the
+   older list geometry retained for non-Finder surfaces. */
+.wiki-root-page .wiki-directory-items,
+.wiki-app-shell .wiki-directory-items {
+  min-height: 0 !important;
+  grid-auto-rows: minmax(196px, auto) !important;
+  align-items: stretch !important;
+  gap: 14px !important;
+  padding: 16px !important;
+}
+
+.wiki-root-page .wiki-directory-row,
+.wiki-root-page .wiki-directory-flow-row,
+.wiki-app-shell .wiki-directory-row,
+.wiki-app-shell .wiki-directory-flow-row {
+  min-height: 196px !important;
+  box-sizing: border-box !important;
+}
+
+.wiki-root-page .wiki-directory-select,
+.wiki-app-shell .wiki-directory-select {
+  min-height: 196px !important;
+  box-sizing: border-box !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  padding: 16px !important;
+}
+
+.wiki-root-page .wiki-directory-flow-row,
+.wiki-app-shell .wiki-directory-flow-row {
+  grid-template-rows: auto minmax(0, 1fr) auto !important;
+  gap: 10px !important;
+  padding: 16px !important;
+}
+
+.wiki-root-page .wiki-directory-select > svg,
+.wiki-root-page .wiki-directory-flow-row > svg:first-child,
+.wiki-app-shell .wiki-directory-select > svg,
+.wiki-app-shell .wiki-directory-flow-row > svg:first-child {
+  width: 50px !important;
+  height: 50px !important;
+  flex: 0 0 50px !important;
+  margin: 0 !important;
+}
+
+.wiki-root-page .wiki-directory-category-icon,
+.wiki-app-shell .wiki-directory-category-icon {
+  transform: translateY(-1px) scale(1.12) !important;
+}
+
+.wiki-root-page .wiki-directory-folder-copy,
+.wiki-root-page .wiki-directory-flow-copy,
+.wiki-app-shell .wiki-directory-folder-copy,
+.wiki-app-shell .wiki-directory-flow-copy {
+  min-height: 0 !important;
+  align-content: start !important;
+  gap: 4px !important;
+}
+
+.wiki-root-page .wiki-directory-count,
+.wiki-app-shell .wiki-directory-count {
+  margin-top: auto !important;
+}
+
+.wiki-root-page .wiki-directory-items,
+.wiki-app-shell .wiki-directory-items {
+  position: relative !important;
+}
+
+.wiki-root-page .wiki-directory-empty-overlay,
+.wiki-app-shell .wiki-directory-empty-overlay {
+  position: relative !important;
+  inset: auto !important;
+  z-index: 1;
+  grid-column: 1 / -1 !important;
+  min-height: 196px !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+
+@media (max-width: 720px) {
+  .wiki-root-page .wiki-directory-items,
+  .wiki-app-shell .wiki-directory-items {
+    gap: 12px !important;
+    padding: 12px !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .wiki-root-page .wiki-directory-items,
+  .wiki-app-shell .wiki-directory-items {
+    gap: 10px !important;
+    padding: 10px !important;
+  }
+
+  .wiki-root-page .wiki-directory-row,
+  .wiki-root-page .wiki-directory-flow-row,
+  .wiki-root-page .wiki-directory-select,
+  .wiki-app-shell .wiki-directory-row,
+  .wiki-app-shell .wiki-directory-flow-row,
+  .wiki-app-shell .wiki-directory-select {
+    min-height: 196px !important;
+  }
+}
+
+/* Windows-style path bar: the root is always visible, each ancestor is a
+   direct navigation target, and the current folder is highlighted as the
+   active segment instead of being rendered as an inline tree. */
+.wiki-root-page .wiki-directory-toolbar-navigation,
+.wiki-app-shell .wiki-directory-toolbar-navigation {
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.wiki-root-page .wiki-directory-history,
+.wiki-app-shell .wiki-directory-history {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 86%, transparent);
+}
+
+.wiki-root-page .wiki-directory-back,
+.wiki-root-page .wiki-directory-forward,
+.wiki-app-shell .wiki-directory-back,
+.wiki-app-shell .wiki-directory-forward {
+  min-height: 42px;
+  border-color: var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--text-soft);
+  font-size: var(--font-size-body);
+}
+
+.wiki-root-page .wiki-directory-back,
+.wiki-root-page .wiki-directory-forward,
+.wiki-app-shell .wiki-directory-back,
+.wiki-app-shell .wiki-directory-forward {
+  gap: 7px;
+  padding: 0 11px;
+  font-weight: 700;
+}
+
+.wiki-root-page .wiki-directory-back:disabled,
+.wiki-root-page .wiki-directory-forward:disabled,
+.wiki-app-shell .wiki-directory-back:disabled,
+.wiki-app-shell .wiki-directory-forward:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.wiki-root-page .wiki-directory-back:hover:not(:disabled),
+.wiki-root-page .wiki-directory-forward:hover:not(:disabled),
+.wiki-root-page .wiki-directory-back:focus-visible,
+.wiki-root-page .wiki-directory-forward:focus-visible,
+.wiki-app-shell .wiki-directory-back:hover:not(:disabled),
+.wiki-app-shell .wiki-directory-forward:hover:not(:disabled),
+.wiki-app-shell .wiki-directory-back:focus-visible,
+.wiki-app-shell .wiki-directory-forward:focus-visible {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  outline: none;
+}
+
+.wiki-root-page .wiki-directory-breadcrumb,
+.wiki-app-shell .wiki-directory-breadcrumb {
+  min-height: 48px;
+  gap: 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 86%, transparent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.wiki-root-page .wiki-directory-breadcrumb button,
+.wiki-app-shell .wiki-directory-breadcrumb button {
+  min-height: 38px;
+  max-width: min(260px, 32vw);
+  border-radius: 8px;
+  color: var(--text-soft);
+  font-size: var(--font-size-body);
+  font-weight: 650;
+}
+
+.wiki-root-page .wiki-directory-breadcrumb button.is-current,
+.wiki-app-shell .wiki-directory-breadcrumb button.is-current {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.wiki-root-page .wiki-directory-breadcrumb-segment,
+.wiki-app-shell .wiki-directory-breadcrumb-segment {
+  gap: 2px;
+}
+
+.wiki-root-page .wiki-directory-breadcrumb-segment > svg,
+.wiki-app-shell .wiki-directory-breadcrumb-segment > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-faint);
+}
+
+.wiki-root-page .wiki-directory-breadcrumb button:hover,
+.wiki-root-page .wiki-directory-breadcrumb button:focus-visible,
+.wiki-app-shell .wiki-directory-breadcrumb button:hover,
+.wiki-app-shell .wiki-directory-breadcrumb button:focus-visible {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  transform: none;
+}
+
+@media (max-width: 720px) {
+  .wiki-root-page .wiki-directory-history,
+  .wiki-app-shell .wiki-directory-history {
+    width: 100%;
+  }
+
+  .wiki-root-page .wiki-directory-history button,
+  .wiki-app-shell .wiki-directory-history button {
+    flex: 1 1 0;
+  }
+
+  .wiki-root-page .wiki-directory-breadcrumb,
+  .wiki-app-shell .wiki-directory-breadcrumb {
+    min-height: 44px;
+    padding: 3px 4px;
+  }
+
+  .wiki-root-page .wiki-directory-breadcrumb button,
+  .wiki-app-shell .wiki-directory-breadcrumb button {
+    min-height: 36px;
+    max-width: 48vw;
+    font-size: 16px;
+  }
+}
+
+/* Compact Finder cards: keep the folder footprint small and align the
+   selection control with the folder icon. Item actions remain available from
+   the context menu (right click) instead of adding a visible ellipsis button.
+ */
+.wiki-root-page .wiki-directory-items,
+.wiki-app-shell .wiki-directory-items {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 220px)) !important;
+  grid-auto-rows: minmax(154px, auto) !important;
+  justify-content: start !important;
+  gap: 12px !important;
+}
+
+.wiki-root-page .wiki-directory-row,
+.wiki-app-shell .wiki-directory-row {
+  min-height: 154px !important;
+  height: 154px !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.wiki-root-page .wiki-directory-category-row > .wiki-directory-select,
+.wiki-app-shell .wiki-directory-category-row > .wiki-directory-select {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  min-height: 154px !important;
+  height: 100% !important;
+  padding: 14px 52px 14px 14px !important;
+}
+
+.wiki-root-page .wiki-directory-category-row > .wiki-directory-checkbox,
+.wiki-app-shell .wiki-directory-category-row > .wiki-directory-checkbox,
+.wiki-root-page .wiki-directory-flow-row > .wiki-directory-checkbox,
+.wiki-app-shell .wiki-directory-flow-row > .wiki-directory-checkbox {
+  top: 22px !important;
+  right: 14px !important;
+}

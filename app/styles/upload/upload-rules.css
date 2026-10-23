@@ -1,0 +1,88 @@
+@media (max-width: 620px) {
+  .wiki-unified-upload-redesign {
+    width: 100%;
+    max-height: calc(100dvh - 20px);
+    border-radius: 14px;
+  }
+
+  .wiki-unified-upload-redesign .wiki-admin-flow-modal-header {
+    padding: 20px 18px 16px;
+  }
+
+  .wiki-unified-upload-redesign .wiki-admin-flow-modal-header h2 {
+    font-size: 28px;
+  }
+
+  .wiki-upload-context-bar,
+  .wiki-upload-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    padding-inline: 18px;
+  }
+
+  .wiki-upload-context-note {
+    text-align: left;
+  }
+
+  .wiki-upload-workspace {
+    gap: 12px;
+    padding: 14px 18px;
+  }
+
+  .wiki-upload-add-panel,
+  .wiki-upload-queue-panel {
+    padding: 16px;
+  }
+
+  .wiki-upload-dropzone {
+    min-height: 214px;
+  }
+
+  .wiki-upload-footer-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .wiki-upload-footer-actions > button,
+  .wiki-upload-footer-actions > form {
+    flex: 1 1 auto;
+  }
+
+  .wiki-upload-footer-actions > form > button {
+    width: 100%;
+  }
+
+  .wiki-upload-queue-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .wiki-upload-queue-state {
+    grid-column: 2;
+  }
+
+  .wiki-upload-queue-actions,
+  .wiki-upload-queue-row > .wiki-upload-queue-action,
+  .wiki-upload-queue-spacer {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .wiki-upload-queue-spacer {
+    width: 30px;
+  }
+
+  .wiki-unified-upload-redesign .wiki-unified-upload-preview {
+    padding: 16px 18px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-upload-dropzone {
+    transition: none;
+  }
+
+  .wiki-upload-dropzone.is-dragging,
+  .wiki-upload-dropzone:hover {
+    transform: none;
+  }
+}

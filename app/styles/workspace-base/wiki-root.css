@@ -1,0 +1,284 @@
+@media (max-width: 900px) {
+  .wiki-admin-flow-modal {
+    width: min(100%, calc(100vw - 28px));
+    max-height: calc(100dvh - 28px);
+    padding: 20px;
+  }
+
+  .wiki-admin-flow-modal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-admin-flow-modal-details {
+    max-height: 430px;
+  }
+
+  .wiki-admin-flow-player-frame,
+  .wiki-admin-flow-player-empty {
+    height: min(50vh, 440px);
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 620px) {
+  .wiki-admin-flow-modal-backdrop {
+    padding: 10px;
+  }
+
+  .wiki-admin-flow-modal {
+    width: 100%;
+    max-height: calc(100dvh - 20px);
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .wiki-admin-flow-modal::before {
+    left: 20px;
+    width: 56%;
+  }
+
+  .wiki-admin-flow-modal-header {
+    gap: 12px;
+    padding-bottom: 14px;
+  }
+
+  .wiki-admin-flow-modal-header h2 {
+    font-size: 28px;
+  }
+
+  .wiki-admin-flow-modal-grid {
+    gap: 14px;
+    margin-top: 14px;
+  }
+
+  .wiki-admin-flow-player-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
+    padding: 11px 13px;
+  }
+
+  .wiki-admin-flow-player-frame,
+  .wiki-admin-flow-player-empty {
+    height: 300px;
+    min-height: 260px;
+  }
+
+  .wiki-admin-flow-modal-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-admin-flow-modal-details {
+    max-height: none;
+    padding: 16px;
+  }
+}
+
+.wiki-root-page .wiki-directory-row.is-selected,
+.wiki-root-page .wiki-directory-flow-row.is-selected,
+.wiki-app-shell .wiki-directory-row.is-selected,
+.wiki-app-shell .wiki-directory-flow-row.is-selected {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+  box-shadow:
+    0 0 0 1px var(--accent-line),
+    0 0 30px var(--interactive-shadow),
+    0 12px 28px rgba(0, 0, 0, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-admin-flow-modal-backdrop,
+  .wiki-admin-flow-modal,
+  .wiki-admin-flow-modal-backdrop.is-closing,
+  .wiki-admin-flow-modal.is-closing {
+    animation-duration: 0.01ms;
+  }
+
+  .wiki-confirm-modal-icon {
+    animation-duration: 0.01ms;
+  }
+
+  .wiki-admin-flow-modal-close {
+    transition-duration: 0.01ms;
+  }
+}
+
+@media (max-width: 1120px) {
+
+  .wiki-admin-user-form {
+    grid-template-columns: minmax(0, 1fr) 170px;
+  }
+
+  .wiki-admin-user-submit {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 620px) {
+
+  .wiki-admin-user-form {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-admin-upload-inspection-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-admin-backup-file {
+    width: 100%;
+  }
+
+  .wiki-admin-user-submit {
+    grid-column: auto;
+  }
+
+  .wiki-admin-user-item {
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .wiki-admin-user-protected {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Keep regular Wiki copy and primary controls on the shared 16px default. */
+.wiki-root-page {
+  font-size: var(--font-size-body);
+}
+
+.wiki-root-page .wiki-field,
+.wiki-root-page .wiki-field input,
+.wiki-root-page .wiki-field select,
+.wiki-root-page .wiki-field textarea,
+.wiki-root-page .wiki-search-field input,
+.wiki-root-page .wiki-primary-button,
+.wiki-root-page .wiki-secondary-button,
+.wiki-root-page .wiki-ghost-button,
+.wiki-root-page .wiki-app-user,
+.wiki-root-page .wiki-directory-select,
+.wiki-root-page .wiki-directory-folder-copy strong,
+.wiki-root-page .wiki-directory-folder-copy small,
+.wiki-root-page .wiki-directory-flow-copy strong,
+.wiki-root-page .wiki-directory-flow-copy small,
+.wiki-root-page .wiki-directory-count,
+.wiki-root-page .wiki-directory-empty strong,
+.wiki-root-page .wiki-directory-empty span,
+.wiki-root-page .wiki-form-hint {
+  font-size: var(--font-size-body);
+}
+
+@media (max-width: 620px) {
+  .wiki-root-page .wiki-ghost-button {
+    font-size: 0;
+  }
+}
+
+@media (max-width: 640px) {
+
+  .wiki-root-page .wiki-ghost-button {
+    font-size: 0;
+  }
+}
+
+/* Tactile feedback for every interactive control in the Wiki surfaces. */
+.wiki-root-page button:not(:disabled) {
+  will-change: transform;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wiki-root-page button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.wiki-root-page button:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-root-page button:not(:disabled),
+.wiki-root-page .wiki-spin {
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+  }
+}
+
+/* Small icon gestures make interactive controls easier to scan and feel
+   responsive without adding movement to decorative icons. */
+.wiki-root-page button:not(:disabled) svg:not(.wiki-spin):not(.theme-toggle-icon-svg),
+.wiki-root-page .wiki-directory-flow-row svg {
+  will-change: transform;
+  transform-origin: center;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease, color 160ms ease;
+}
+
+.wiki-root-page button:not(:disabled):hover svg:not(.wiki-spin),
+.wiki-root-page .wiki-directory-flow-row:hover svg {
+  transform: translateY(-1px) scale(1.1);
+  filter: drop-shadow(0 3px 5px rgba(46, 168, 232, 0.2));
+}
+
+.wiki-root-page button:not(:disabled):hover svg:not(.wiki-spin) {
+  animation: wiki-icon-hover 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wiki-icon-hover {
+  0% {
+    transform: translateY(1px) scale(0.88) rotate(-6deg);
+  }
+
+  55% {
+    transform: translateY(-3px) scale(1.18) rotate(6deg);
+  }
+
+  100% {
+    transform: translateY(-1px) scale(1.08) rotate(0deg);
+  }
+}
+
+.wiki-root-page button:not(:disabled):active svg:not(.wiki-spin),
+.wiki-root-page .wiki-directory-flow-row:active svg {
+  animation: none;
+  transform: scale(0.86) rotate(-4deg);
+  filter: none;
+  transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .wiki-root-page button:not(:disabled) svg:not(.wiki-spin),
+.wiki-root-page .wiki-directory-flow-row,
+.wiki-root-page .wiki-directory-flow-row svg,
+.wiki-root-page .wiki-directory-row {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+}
+
+/* Shared type scale for the Wiki surfaces. Keep content readable while
+   preserving the existing dark-tech visual language. */
+h1 {
+  font-size: var(--font-size-h1);
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+}
+
+h3 {
+  font-size: var(--font-size-h3);
+}
+
+.wiki-root-page h1 {
+  font-size: var(--font-size-h1);
+}
+
+.wiki-root-page h2 {
+  font-size: var(--font-size-h2);
+}
+
+.wiki-root-page h3 {
+  font-size: var(--font-size-h3);
+}

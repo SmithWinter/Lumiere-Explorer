@@ -1,0 +1,123 @@
+.wiki-profile-page-settings .wiki-profile-admin-panel > .wiki-admin-command-page.wiki-admin-users-command-modal > .wiki-admin-users-terminal {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+/* Password protection is an explicit block in the terminal output. Keeping
+   the checkbox and fields in one normal-flow section prevents the fields from
+   painting over the summary when the settings surface is height-constrained. */
+.wiki-backup-password-section {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  margin: 0;
+}
+
+.wiki-backup-terminal .wiki-backup-password-section,
+.wiki-backup-terminal .wiki-backup-password-section .wiki-backup-password-toggle,
+.wiki-backup-terminal .wiki-backup-password-section .wiki-backup-password-fields {
+  margin-top: 0;
+}
+
+.wiki-backup-details-terminal {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.wiki-backup-details-terminal .wiki-backup-terminal-output {
+  align-content: start;
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+  position: relative;
+}
+
+.wiki-backup-password-section .wiki-backup-password-toggle {
+  min-height: 34px;
+}
+
+/* Native Finder material: the browser toolbar and item surface read as one
+   window instead of a page card placed inside a window. */
+.mac-finder-window .mac-finder-window-body {
+  background: rgba(17, 24, 39, 0.34);
+}
+
+.mac-finder-window .mac-finder-content,
+.mac-finder-window .wiki-tree-home-layout,
+.mac-finder-window .wiki-tree-home-layout > .wiki-app-main {
+  background: transparent;
+}
+
+.mac-finder-window .wiki-tree-home-layout > .wiki-app-main {
+  padding: 16px 18px 18px;
+}
+
+.mac-finder-window .wiki-directory-tree {
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.mac-finder-window .wiki-directory-browser-toolbar {
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: rgba(9, 17, 30, 0.44);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+}
+
+.mac-finder-window .wiki-directory-items {
+  flex: 1 1 auto;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(6, 14, 27, 0.34);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.mac-finder-window .wiki-directory-search-field {
+  min-height: 40px;
+  border-radius: 10px;
+}
+
+.mac-finder-window .wiki-directory-toolbar-navigation {
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.mac-finder-window .wiki-directory-breadcrumb {
+  min-height: 42px;
+  padding: 2px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.mac-finder-window .wiki-directory-breadcrumb button {
+  min-height: 34px;
+  font-size: 12px;
+}
+
+.mac-finder-window .wiki-directory-back,
+.mac-finder-window .wiki-directory-forward {
+  min-height: 40px;
+  font-size: 12px;
+}
+
+.mac-finder-window .mac-finder-titlebar {
+  min-height: 56px;
+  border-bottom-color: rgba(255, 255, 255, 0.18);
+  background: rgba(45, 48, 56, 0.76);
+}
+
+.mac-finder-window .mac-finder-title {
+  gap: 9px;
+}
+
+.mac-finder-window .mac-finder-title strong {
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}

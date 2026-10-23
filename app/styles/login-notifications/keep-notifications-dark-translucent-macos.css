@@ -1,0 +1,279 @@
+/* Keep notifications in the dark, translucent macOS surface even when an
+   older Sonner theme rule or a system preference is present. */
+.wiki-sonner-toaster [data-sonner-toast] {
+  width: min(408px, calc(100vw - 32px));
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 19px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
+.wiki-native-notification {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 26px;
+  align-items: start;
+  gap: 10px;
+  min-height: 72px;
+  padding: 11px 11px 11px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 19px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.045)),
+    rgba(51, 57, 69, 0.78);
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.34),
+    0 1px 0 rgba(255, 255, 255, 0.28) inset,
+    0 0 0 1px rgba(10, 14, 26, 0.22);
+  color: #f5f6fb;
+  backdrop-filter: blur(28px) saturate(1.38);
+  -webkit-backdrop-filter: blur(28px) saturate(1.38);
+  animation: wiki-native-notification-enter 240ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  transform-origin: top right;
+}
+
+@keyframes wiki-native-notification-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wiki-sonner-toaster [data-sonner-toast][data-index="0"] .wiki-native-notification {
+  animation-delay: 0ms;
+}
+
+.wiki-sonner-toaster [data-sonner-toast][data-index="1"] .wiki-native-notification {
+  animation-delay: 60ms;
+}
+
+.wiki-sonner-toaster [data-sonner-toast][data-index="2"] .wiki-native-notification {
+  animation-delay: 120ms;
+}
+
+.wiki-native-notification[data-tone="success"] {
+  border-color: rgba(158, 232, 195, 0.34);
+}
+
+.wiki-native-notification[data-tone="error"] {
+  border-color: rgba(255, 170, 183, 0.42);
+}
+
+.wiki-native-notification[data-tone="warning"] {
+  border-color: rgba(255, 219, 148, 0.42);
+}
+
+.wiki-native-notification[data-tone="info"] {
+  border-color: rgba(157, 216, 255, 0.4);
+}
+
+.wiki-native-notification-icon {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), 0 1px 0 rgba(255, 255, 255, 0.95) inset;
+  object-fit: cover;
+}
+
+.wiki-native-notification-copy {
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.wiki-native-notification-meta {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.wiki-native-notification-meta strong {
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 13px;
+  font-weight: 720;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-native-notification-meta time {
+  flex: 0 0 auto;
+  color: rgba(226, 230, 239, 0.64);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wiki-native-notification-copy p {
+  margin: 3px 0 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+
+.wiki-native-notification-close {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  margin-top: -2px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: rgba(20, 24, 35, 0.24);
+  color: rgba(245, 247, 252, 0.72);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.wiki-native-notification-close:hover,
+.wiki-native-notification-close:focus-visible {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  outline: none;
+}
+
+.wiki-native-notification-close:active {
+  transform: scale(0.92);
+}
+
+/* Settings and Trash share the Finder's muted utility-icon language instead
+   of competing with the brighter blue Finder icon. */
+.mac-desktop-dock-item[data-tone="settings"] .mac-desktop-dock-icon,
+.mac-desktop-dock-item[data-tone="trash"] .mac-desktop-dock-icon {
+  border-color: rgba(220, 231, 244, 0.2);
+  color: rgba(226, 235, 246, 0.82);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.22), 0 1px 0 rgba(255, 255, 255, 0.18) inset;
+  filter: saturate(0.72) brightness(0.86);
+}
+
+.mac-desktop-dock-item[data-tone="settings"] .mac-desktop-dock-icon {
+  background: linear-gradient(145deg, #9aa8ba 0%, #75849a 48%, #58687e 100%);
+}
+
+.mac-desktop-dock-item[data-tone="trash"] .mac-desktop-dock-icon {
+  background: linear-gradient(145deg, #8e9cad 0%, #748399 48%, #59697f 100%);
+}
+
+.mac-desktop-dock-item[data-tone="settings"] .mac-desktop-dock-icon svg,
+.mac-desktop-dock-item[data-tone="trash"] .mac-desktop-dock-icon svg {
+  filter: drop-shadow(0 1px 1px rgba(9, 16, 30, 0.24));
+}
+
+.mac-desktop-dock-item[data-tone="settings"]:hover .mac-desktop-dock-icon,
+.mac-desktop-dock-item[data-tone="settings"]:focus-visible .mac-desktop-dock-icon,
+.mac-desktop-dock-item[data-tone="trash"]:hover .mac-desktop-dock-icon,
+.mac-desktop-dock-item[data-tone="trash"]:focus-visible .mac-desktop-dock-icon {
+  box-shadow: 0 15px 26px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.24) inset;
+}
+
+/* Dock app tiles use the real macOS application artwork packaged in public/.
+   The image owns its rounded-square surface; do not add a second simulated
+   gradient tile or apply the utility-icon contrast filter to it. */
+.mac-desktop-dock-item[data-tone="finder"] .mac-desktop-dock-icon.mac-desktop-dock-icon--image,
+.mac-desktop-dock-item[data-tone="settings"] .mac-desktop-dock-icon.mac-desktop-dock-icon--image,
+.mac-desktop-dock-item[data-tone="reader"] .mac-desktop-dock-icon.mac-desktop-dock-icon--image,
+.mac-desktop-dock-item[data-tone="totp"] .mac-desktop-dock-icon.mac-desktop-dock-icon--image,
+.mac-desktop-dock-item[data-tone="trash"] .mac-desktop-dock-icon.mac-desktop-dock-icon--image {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+  filter: none;
+}
+
+.mac-desktop-dock-icon--image .mac-desktop-dock-app-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  object-fit: contain;
+  filter: drop-shadow(0 9px 12px rgba(0, 0, 0, 0.2));
+}
+
+.mac-desktop-dock-item:hover .mac-desktop-dock-icon--image .mac-desktop-dock-app-icon,
+.mac-desktop-dock-item:focus-visible .mac-desktop-dock-icon--image .mac-desktop-dock-app-icon {
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.28));
+}
+
+/* The centered reader uses the same scale lifecycle as the other windows,
+   while preserving its centered anchor during the transform. */
+.mac-reader-window.is-scale-opening,
+.mac-totp-window.is-scale-opening {
+  animation-name: mac-reader-window-scale-open;
+}
+
+.mac-reader-window.is-scale-closing,
+.mac-totp-window.is-scale-closing {
+  animation-name: mac-reader-window-scale-close;
+}
+
+@keyframes mac-reader-window-scale-open {
+  0% {
+    opacity: 0;
+    filter: blur(7px) saturate(1.08);
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+
+  62% {
+    opacity: 0.9;
+    filter: blur(0.5px) saturate(1.04);
+    transform: translate(-50%, -50%) scale(1.012);
+  }
+
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes mac-reader-window-scale-close {
+  0% {
+    opacity: 1;
+    filter: none;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  58% {
+    opacity: 0.74;
+    filter: blur(1.2px) saturate(1.06);
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+
+  100% {
+    opacity: 0;
+    filter: blur(7px) saturate(1.08);
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+}
+
+@media (max-width: 640px) {
+  .wiki-sonner-toaster [data-sonner-toast] {
+    width: calc(100vw - 24px);
+  }
+
+  .mac-lockscreen-resend {
+    padding-inline: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-native-notification {
+    animation: none;
+  }
+}
