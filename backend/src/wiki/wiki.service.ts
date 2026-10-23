@@ -4,23 +4,22 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, eq, isNull } from "drizzle-orm";
-import { access, cp, mkdir, readFile, rename, rm, stat, unlink } from "node:fs/promises";
+import { eq, isNull } from "drizzle-orm";
+import { access, cp, mkdir, rename, rm } from "node:fs/promises";
 import { randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
 
 import { AuditService } from "../audit/audit.service";
 import { DatabaseService } from "../database/database.service";
-import type { AuthUser, FlowRecord } from "../common/types";
+import type { AuthUser } from "../common/types";
 import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { categories, documents, flows } from "../database/schema";
-import { copyFileExclusive, moveFileExclusive, stagedUploadPath } from "../common/staged-upload";
-import { ZipService, type ZipArchiveInspection } from "./zip.service";
+import { ZipService } from "./zip.service";
 import { allocateNextFlowTitle, normalizeFlowTitle } from "./flow-title";
 import { SearchIndexService } from "./search-index.service";
 import { VersionService } from "./version.service";
-import { MAX_MARKDOWN_DOCUMENT_BYTES, MAX_WIKI_UPLOAD_BYTES } from "./upload-limits";
-import { ARCHIFY_FILE_EXTENSION, isSupportedArchifyUploadName, safeArchifyFileName } from "./flow-file-name";
+import { MAX_MARKDOWN_DOCUMENT_BYTES } from "./upload-limits";
+import { ARCHIFY_FILE_EXTENSION, safeArchifyFileName } from "./flow-file-name";
 import type { CreateCategoryDto } from "./dto/create-category.dto";
 import type { UpdateCategoryDto } from "./dto/update-category.dto";
 import type { UpdateFlowDetailsDto } from "./dto/update-flow-details.dto";
@@ -28,7 +27,6 @@ import type { PasteItemsDto } from "./dto/paste-items.dto";
 import type { CreateMarkdownDocumentDto } from "./dto/create-markdown-document.dto";
 import type { UpdateDocumentDto } from "./dto/update-document.dto";
 import type { UploadDocumentDto } from "./dto/upload-document.dto";
-import { uploadConflictException } from "./upload-conflict";
 
 import type { WikiContext } from "./domain/wiki-context";
 import { WikiStorage } from "./domain/wiki-storage";
@@ -44,8 +42,6 @@ import {
   mapDocument,
   collectCategorySubtree,
   categoryPathLabel,
-  FlowExtraction,
-  addEmbedZoomControls,
   WikiTrashSnapshot,
 } from "./domain/wiki-records";
 
@@ -256,7 +252,7 @@ export class WikiService {
       const documentRows = (this.database.orm.select().from(documents).all() as DocumentRow[])
         .filter((row) => row.trashedAt !== null && row.categoryId !== null && subtreeIds.has(row.categoryId));
       for (const flow of flowRows) {
-        await this.purgeFlow(user, flow.id);
+        await this.files.archifyLifecycle.purgeFlow(user, flow.id);
       }
       for (const document of documentRows) {
         await this.files.documents.purgeDocument(user, document.id);
@@ -285,7 +281,7 @@ export class WikiService {
       if (!row) {
         throw new NotFoundException("File Archify không tồn tại trong Trash.");
       }
-      await this.purgeFlow(user, id);
+      await this.files.archifyLifecycle.purgeFlow(user, id);
       return { kind, id, purgedCategoryCount: 0, purgedFlowCount: 1, purgedDocumentCount: 0 };
     }
 
@@ -302,7 +298,7 @@ export class WikiService {
     const documentRows = (this.database.orm.select().from(documents).all() as DocumentRow[]).filter((row) => row.trashedAt !== null);
     const categoryRows = (this.database.orm.select().from(categories).all() as CategoryRow[]).filter((row) => row.trashedAt !== null);
     for (const flow of flowRows) {
-      await this.purgeFlow(user, flow.id);
+      await this.files.archifyLifecycle.purgeFlow(user, flow.id);
     }
     for (const document of documentRows) {
       await this.files.documents.purgeDocument(user, document.id);
@@ -355,739 +351,31 @@ export class WikiService {
   }
 
   async deleteFlow(user: AuthUser, flowId: string) {
-    const row = this.database.orm
-      .select()
-      .from(flows)
-      .where(and(eq(flows.id, flowId), isNull(flows.trashedAt)))
-      .get() as FlowRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File Archify hoặc File đã ở trong Trash.");
-    }
-    if (this.storage.flowOperations.has(row.id)) {
-      throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
-    }
-    const trashedAt = new Date().toISOString();
-    const result = this.database.orm.update(flows)
-      .set({ trashedAt })
-      .where(and(eq(flows.id, flowId), isNull(flows.trashedAt)))
-      .run();
-    if (result.changes !== 1) {
-      throw new NotFoundException("Không tìm thấy File Archify để chuyển vào Trash.");
-    }
-    this.searchIndex.remove("flow", row.id);
-    this.workspace.invalidateWorkspaceCache();
-    this.auditService.record({
-      actorId: user.id,
-      action: "flow.trashed",
-      entityKind: "flow",
-      entityId: row.id,
-      metadata: { title: row.title },
-    });
-    return { id: row.id, title: row.title, trashedAt };
+    return this.files.archifyLifecycle.deleteFlow(user, flowId);
   }
 
   async purgeFlow(user: AuthUser, flowId: string) {
-    const row = this.database.orm
-      .select()
-      .from(flows)
-      .where(eq(flows.id, flowId))
-      .get() as FlowRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File Archify.");
-    }
-    const existingVersions = this.versionService.list("flow", row.id);
-    if (this.storage.flowOperations.has(row.id)) {
-      throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
-    }
-
-    const storageDirectory = this.storage.storageDirectory();
-    const currentArchivePath = this.storage.storagePath(row.storageKey);
-    const currentExtractedDirectory = this.storage.extractedDirectory(row.id);
-    const currentRevisionDirectory = path.join(storageDirectory, ".revisions", row.id);
-    const operationId = randomUUID();
-    const stagedArchivePath = path.join(storageDirectory, `.${row.id}.${operationId}.deleting.archify`);
-    const stagedExtractedDirectory = path.join(storageDirectory, `.${row.id}.${operationId}.deleting`);
-    const stagedRevisionDirectory = path.join(storageDirectory, `.${row.id}.${operationId}.deleting-revisions`);
-    let archiveMoved = false;
-    let extractedDirectoryMoved = false;
-    let revisionDirectoryMoved = false;
-    let databaseDeleted = false;
-    let deletionVersion: { id: string } | null = null;
-    this.storage.flowOperations.add(row.id);
-
-    try {
-      deletionVersion = await this.versionService.recordFlowVersion(user, row);
-      await mkdir(storageDirectory, { recursive: true });
-      try {
-        await rename(currentArchivePath, stagedArchivePath);
-        archiveMoved = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-      }
-      try {
-        await rename(currentExtractedDirectory, stagedExtractedDirectory);
-        extractedDirectoryMoved = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-      }
-      try {
-        await rename(currentRevisionDirectory, stagedRevisionDirectory);
-        revisionDirectoryMoved = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-      }
-
-      const deleteResult = this.database.orm.delete(flows).where(eq(flows.id, row.id)).run();
-      if (deleteResult.changes !== 1) {
-        throw new NotFoundException("Không tìm thấy File Archify để xoá.");
-      }
-      databaseDeleted = true;
-
-      this.searchIndex.remove("flow", row.id);
-      this.auditService.record({
-        actorId: user.id,
-        action: "flow.purged",
-        entityKind: "flow",
-        entityId: row.id,
-        metadata: { title: row.title },
-      });
-      const versionsToDiscard = deletionVersion
-        ? [...existingVersions, deletionVersion]
-        : existingVersions;
-      for (const version of versionsToDiscard) {
-        await this.versionService.discard(version.id).catch(() => undefined);
-      }
-      await rm(stagedArchivePath, { force: true }).catch(() => undefined);
-      await rm(stagedExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      await rm(stagedRevisionDirectory, { recursive: true, force: true }).catch(() => undefined);
-      this.workspace.invalidateWorkspaceCache();
-      return { id: row.id, title: row.title };
-    } catch (error) {
-      if (databaseDeleted) {
-        this.database.orm.insert(flows).values(row).run();
-        if (revisionDirectoryMoved) {
-          await rename(stagedRevisionDirectory, currentRevisionDirectory).catch(() => undefined);
-        }
-        if (extractedDirectoryMoved) {
-          await rename(stagedExtractedDirectory, currentExtractedDirectory).catch(() => undefined);
-        }
-        if (archiveMoved) {
-          await rename(stagedArchivePath, currentArchivePath).catch(() => undefined);
-        }
-        await this.searchIndex.indexFlow(row).catch(() => undefined);
-        if (deletionVersion) {
-          await this.versionService.discard(deletionVersion.id);
-        }
-      } else {
-        if (revisionDirectoryMoved) {
-          await rename(stagedRevisionDirectory, currentRevisionDirectory).catch(() => undefined);
-        }
-        if (extractedDirectoryMoved) {
-          await rename(stagedExtractedDirectory, currentExtractedDirectory).catch(() => undefined);
-        }
-        if (archiveMoved) {
-          await rename(stagedArchivePath, currentArchivePath).catch(() => undefined);
-        }
-      }
-      throw error;
-    } finally {
-      this.storage.flowOperations.delete(row.id);
-    }
+    return this.files.archifyLifecycle.purgeFlow(user, flowId);
   }
 
   async restoreFlowVersion(user: AuthUser, flowId: string, versionId: string) {
-    const row = this.database.orm
-      .select()
-      .from(flows)
-      .where(and(eq(flows.id, flowId), isNull(flows.trashedAt)))
-      .get() as FlowRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File Archify.");
-    }
-    if (this.storage.flowOperations.has(row.id)) {
-      throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
-    }
-    const historical = await this.versionService.readPayload("flow", flowId, versionId);
-    const inspection = await this.zipService.inspect(historical.path);
-    const storageDirectory = this.storage.storageDirectory();
-    const currentArchivePath = this.storage.storagePath(row.storageKey);
-    const archiveExtension = path.extname(row.storageKey).toLocaleLowerCase("en-US") === ".zip" ? ".zip" : ".archify";
-    const stagedArchivePath = path.join(storageDirectory, `.${row.id}.${randomUUID()}${archiveExtension}`);
-    const backupArchivePath = path.join(storageDirectory, `.${row.id}.${randomUUID()}.previous${archiveExtension}`);
-    const currentExtractedDirectory = this.storage.extractedDirectory(row.id);
-    const stagedExtractedDirectory = path.join(storageDirectory, `.${row.id}.${randomUUID()}.restoring`);
-    const backupExtractedDirectory = path.join(storageDirectory, `.${row.id}.${randomUUID()}.previous`);
-    let currentArchiveMoved = false;
-    let currentExtractedMoved = false;
-    let restoredArchiveMoved = false;
-    let restoredExtractedMoved = false;
-    let databaseUpdated = false;
-    let previousVersion: { id: string } | null = null;
-    let restoredVersion: { id: string } | null = null;
-    this.storage.flowOperations.add(row.id);
-
-    try {
-      await mkdir(storageDirectory, { recursive: true });
-      await copyFileExclusive(historical.path, stagedArchivePath);
-      const extraction = await this.extractFlowFilesToDirectory(stagedArchivePath, stagedExtractedDirectory, inspection);
-      previousVersion = await this.versionService.recordFlowVersion(user, row);
-      try {
-        await rename(currentArchivePath, backupArchivePath);
-        currentArchiveMoved = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-      }
-      try {
-        await rename(currentExtractedDirectory, backupExtractedDirectory);
-        currentExtractedMoved = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-      }
-      await rename(stagedArchivePath, currentArchivePath);
-      restoredArchiveMoved = true;
-      await rename(stagedExtractedDirectory, currentExtractedDirectory);
-      restoredExtractedMoved = true;
-
-      const originalFileName = path.basename(historical.version.originalFileName).match(/\.(archify|zip)$/i)
-        ? path.basename(historical.version.originalFileName)
-        : row.originalFileName;
-      const uploadedAt = new Date().toISOString();
-      const updateResult = this.database.orm.update(flows).set({
-        originalFileName,
-        sizeBytes: historical.sizeBytes,
-        fileNamesJson: JSON.stringify(extraction.fileNames),
-        extractionStatus: "ready",
-        extractedBytes: extraction.extractedBytes,
-        entrypointFile: extraction.entrypointFile,
-        extractedAt: extraction.extractedAt,
-        uploadedAt,
-        uploadedBy: user.id,
-      }).where(and(eq(flows.id, row.id), isNull(flows.trashedAt))).run();
-      if (updateResult.changes !== 1) {
-        throw new NotFoundException("Không tìm thấy File Archify để khôi phục.");
-      }
-      databaseUpdated = true;
-      const updatedRow = this.database.orm
-        .select()
-        .from(flows)
-        .where(and(eq(flows.id, row.id), isNull(flows.trashedAt)))
-        .get() as FlowRow | undefined;
-      if (!updatedRow) {
-        throw new NotFoundException("Không tìm thấy File Archify để khôi phục.");
-      }
-      restoredVersion = await this.versionService.recordFlowVersion(user, updatedRow, "restored");
-      await this.searchIndex.indexFlow(updatedRow);
-      this.auditService.record({
-        actorId: user.id,
-        action: "flow.version_restored",
-        entityKind: "flow",
-        entityId: row.id,
-        metadata: { versionId, versionNumber: historical.version.versionNumber },
-      });
-      await rm(backupArchivePath, { force: true }).catch(() => undefined);
-      await rm(backupExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      this.workspace.invalidateWorkspaceCache();
-      return mapFlow(updatedRow);
-    } catch (error) {
-      if (restoredExtractedMoved) {
-        await rm(currentExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      } else {
-        await rm(stagedExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      }
-      if (restoredArchiveMoved) {
-        await rm(currentArchivePath, { force: true }).catch(() => undefined);
-      } else {
-        await rm(stagedArchivePath, { force: true }).catch(() => undefined);
-      }
-      if (currentExtractedMoved) {
-        await rename(backupExtractedDirectory, currentExtractedDirectory).catch(() => undefined);
-      }
-      if (currentArchiveMoved) {
-        await rename(backupArchivePath, currentArchivePath).catch(() => undefined);
-      }
-      if (databaseUpdated) {
-        this.database.orm.update(flows).set({
-          title: row.title,
-          categoryId: row.categoryId,
-          originalFileName: row.originalFileName,
-          storageKey: row.storageKey,
-          sizeBytes: row.sizeBytes,
-          fileNamesJson: row.fileNamesJson,
-          extractionStatus: row.extractionStatus,
-          extractedBytes: row.extractedBytes,
-          entrypointFile: row.entrypointFile,
-          extractedAt: row.extractedAt,
-          uploadedAt: row.uploadedAt,
-          uploadedBy: row.uploadedBy,
-        }).where(eq(flows.id, row.id)).run();
-        await this.searchIndex.indexFlow(row).catch(() => undefined);
-      }
-      if (restoredVersion) {
-        await this.versionService.discard(restoredVersion.id);
-      }
-      if (previousVersion) {
-        await this.versionService.discard(previousVersion.id);
-      }
-      throw error;
-    } finally {
-      this.storage.flowOperations.delete(row.id);
-    }
-  }
-
-  private async replaceExtractedDirectory(tempDirectory: string, targetDirectory: string) {
-    const backupDirectory = `${targetDirectory}.previous-${randomUUID()}`;
-    let movedExistingDirectory = false;
-
-    try {
-      try {
-        await rename(targetDirectory, backupDirectory);
-        movedExistingDirectory = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-      }
-
-      await rename(tempDirectory, targetDirectory);
-      if (movedExistingDirectory) {
-        await rm(backupDirectory, { recursive: true, force: true });
-      }
-    } catch (error) {
-      await rm(tempDirectory, { recursive: true, force: true });
-      if (movedExistingDirectory) {
-        await rm(targetDirectory, { recursive: true, force: true });
-        await rename(backupDirectory, targetDirectory).catch(() => undefined);
-      }
-      throw error;
-    }
-  }
-
-  private async extractFlowFiles(flowId: string, archivePath: string, inspection: ZipArchiveInspection): Promise<FlowExtraction> {
-    const targetDirectory = this.storage.extractedDirectory(flowId);
-    const tempDirectory = path.join(this.storage.storageDirectory(), `.${flowId}.${randomUUID()}.extracting`);
-
-    try {
-      const extraction = await this.extractFlowFilesToDirectory(archivePath, tempDirectory, inspection);
-      await this.replaceExtractedDirectory(tempDirectory, targetDirectory);
-      return {
-        fileNames: extraction.fileNames,
-        extractedBytes: extraction.extractedBytes,
-        entrypointFile: extraction.entrypointFile,
-        extractedAt: new Date().toISOString(),
-      };
-    } catch (error) {
-      await rm(tempDirectory, { recursive: true, force: true });
-      throw error;
-    }
-  }
-
-  private async extractFlowFilesToDirectory(
-    archivePath: string,
-    destinationDirectory: string,
-    inspection: ZipArchiveInspection,
-  ): Promise<FlowExtraction> {
-    await rm(destinationDirectory, { recursive: true, force: true });
-
-    try {
-      const extraction = await this.zipService.extract(archivePath, destinationDirectory, inspection);
-      return {
-        fileNames: extraction.fileNames,
-        extractedBytes: extraction.extractedBytes,
-        entrypointFile: extraction.entrypointFile,
-        extractedAt: new Date().toISOString(),
-      };
-    } catch (error) {
-      await rm(destinationDirectory, { recursive: true, force: true });
-      throw error;
-    }
+    return this.files.archifyLifecycle.restoreFlowVersion(user, flowId, versionId);
   }
 
   async createFlow(user: AuthUser, input: { title: string; categoryId?: string | null; file: Express.Multer.File; overwrite?: boolean }) {
-    const title = input.title.trim();
-    const categoryId = input.categoryId?.trim() || null;
-    if (title.length < 2 || title.length > 120) {
-      throw new BadRequestException("Tên File Archify phải dài từ 2 đến 120 ký tự.");
-    }
-    if (!isSupportedArchifyUploadName(input.file.originalname)) {
-      throw new BadRequestException("File Archify phải được tải lên dưới dạng .archify.");
-    }
-    const uploadPath = stagedUploadPath(input.file);
-    if (!uploadPath || input.file.size > MAX_WIKI_UPLOAD_BYTES) {
-      throw new BadRequestException("Tệp .archify không được vượt quá 512 MB.");
-    }
-    if (categoryId) {
-      const categoryExists = this.database.orm
-        .select({ id: categories.id })
-        .from(categories)
-        .where(and(eq(categories.id, categoryId), isNull(categories.trashedAt)))
-        .get();
-      if (!categoryExists) {
-        throw new NotFoundException("Folder của File Archify không tồn tại.");
-      }
-    }
-
-    const originalFileName = safeArchifyFileName(input.file.originalname);
-    if (!originalFileName) {
-      throw new BadRequestException("File Archify phải được tải lên dưới dạng .archify.");
-    }
-    const conflict = this.folders.findUploadConflict(categoryId, originalFileName);
-    if (conflict && !input.overwrite) {
-      throw uploadConflictException([conflict]);
-    }
-    if (conflict) {
-      if (conflict.kind !== "flow") {
-        throw uploadConflictException([conflict]);
-      }
-      return this.updateFlow(user, conflict.id, { file: input.file });
-    }
-
-    const releaseExpensiveOperation = this.expensiveOperationGate.enter();
-    try {
-      const inspection = await this.zipService.inspect(uploadPath);
-      const id = randomUUID();
-      const storageKey = `${id}${ARCHIFY_FILE_EXTENSION}`;
-      const filePath = this.storage.storagePath(storageKey);
-      await mkdir(this.storage.storageDirectory(), { recursive: true });
-      let archiveWritten = false;
-      let databaseInserted = false;
-      let createdVersion: { id: string } | null = null;
-      let searchIndexed = false;
-      try {
-        await moveFileExclusive(uploadPath, filePath);
-        archiveWritten = true;
-        const archiveSize = (await stat(filePath)).size;
-        const extraction = await this.extractFlowFiles(id, filePath, inspection);
-        const flow: FlowRecord = {
-          id,
-          title,
-          categoryId,
-          originalFileName,
-          storageKey,
-          sizeBytes: archiveSize,
-          fileNames: extraction.fileNames,
-          extractionStatus: "ready",
-          extractedBytes: extraction.extractedBytes,
-          entrypointFile: extraction.entrypointFile,
-          extractedAt: extraction.extractedAt,
-          uploadedAt: new Date().toISOString(),
-          uploadedBy: user.id,
-        };
-
-        this.database.orm.insert(flows).values({
-          id: flow.id,
-          title: flow.title,
-          categoryId: flow.categoryId,
-          originalFileName: flow.originalFileName,
-          storageKey: flow.storageKey,
-          sizeBytes: flow.sizeBytes,
-          fileNamesJson: JSON.stringify(flow.fileNames),
-          extractionStatus: flow.extractionStatus,
-          extractedBytes: flow.extractedBytes,
-          entrypointFile: flow.entrypointFile,
-          extractedAt: flow.extractedAt,
-          uploadedAt: flow.uploadedAt,
-          uploadedBy: flow.uploadedBy,
-        }).run();
-        databaseInserted = true;
-        createdVersion = await this.versionService.recordFlowVersion(user, {
-          ...flow,
-          fileNamesJson: JSON.stringify(flow.fileNames),
-        }, "created");
-        await this.searchIndex.indexFlow({
-          ...flow,
-          fileNamesJson: JSON.stringify(flow.fileNames),
-        });
-        searchIndexed = true;
-        this.auditService.record({
-          actorId: user.id,
-          action: "flow.created",
-          entityKind: "flow",
-          entityId: id,
-          metadata: { sizeBytes: flow.sizeBytes, fileCount: flow.fileNames.length },
-        });
-        this.workspace.invalidateWorkspaceCache();
-        return flow;
-      } catch (error) {
-        if (searchIndexed) {
-          this.searchIndex.remove("flow", id);
-        }
-        if (createdVersion) {
-          await this.versionService.discard(createdVersion.id);
-        }
-        if (databaseInserted) {
-          this.database.orm.delete(flows).where(eq(flows.id, id)).run();
-        }
-        if (archiveWritten) {
-          await unlink(filePath).catch(() => undefined);
-        }
-        await rm(this.storage.extractedDirectory(id), { recursive: true, force: true });
-        throw error;
-      }
-    } finally {
-      releaseExpensiveOperation();
-    }
+    return this.files.archify.createFlow(user, input);
   }
 
   async inspectFlow(file: Express.Multer.File) {
-    const originalFileName = safeArchifyFileName(file.originalname);
-    if (!originalFileName) {
-      throw new BadRequestException("File Archify phải được tải lên dưới dạng .archify.");
-    }
-    const uploadPath = stagedUploadPath(file);
-    if (!uploadPath) {
-      throw new BadRequestException("Vui lòng chọn một tệp .archify để kiểm tra.");
-    }
-
-    const releaseExpensiveOperation = this.expensiveOperationGate.enter();
-    try {
-      const inspection = await this.zipService.inspect(uploadPath);
-      const preview = await this.zipService.preview(uploadPath, inspection);
-      return {
-        originalFileName,
-        sizeBytes: file.size,
-        fileCount: preview.fileNames.length,
-        uncompressedBytes: inspection.uncompressedBytes,
-        extractedBytes: preview.extractedBytes,
-        entrypointFile: preview.entrypointFile,
-        archifyTitle: preview.archify.title,
-        schemaVersion: preview.archify.schemaVersion,
-        previewHtml: preview.previewHtml,
-      };
-    } finally {
-      releaseExpensiveOperation();
-    }
+    return this.files.archify.inspectFlow(file);
   }
 
   async updateFlow(user: AuthUser, flowId: string, input: { file: Express.Multer.File }) {
-    const row = this.database.orm
-      .select()
-      .from(flows)
-      .where(and(eq(flows.id, flowId), isNull(flows.trashedAt)))
-      .get() as FlowRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File Archify.");
-    }
-    if (this.storage.flowOperations.has(row.id)) {
-      throw new ConflictException("File Archify đang có một thao tác cập nhật khác. Vui lòng thử lại sau.");
-    }
-
-    const originalFileName = safeArchifyFileName(input.file.originalname);
-    if (!originalFileName) {
-      throw new BadRequestException("File Archify phải được tải lên dưới dạng .archify.");
-    }
-    const uploadPath = stagedUploadPath(input.file);
-    if (!uploadPath) {
-      throw new BadRequestException("Vui lòng chọn File .archify mới cho File Archify.");
-    }
-
-    const releaseExpensiveOperation = this.expensiveOperationGate.enter();
-    const storageDirectory = this.storage.storageDirectory();
-    const currentArchivePath = this.storage.storagePath(row.storageKey);
-    const nextStorageKey = `${row.id}${ARCHIFY_FILE_EXTENSION}`;
-    const nextArchivePath = this.storage.storagePath(nextStorageKey);
-    const currentExtractedDirectory = this.storage.extractedDirectory(row.id);
-    const operationId = randomUUID();
-    const stagedArchivePath = path.join(storageDirectory, `.${row.id}.${operationId}${ARCHIFY_FILE_EXTENSION}`);
-    const stagedExtractedDirectory = path.join(storageDirectory, `.${row.id}.${operationId}.extracting`);
-    const revisionDirectory = path.join(storageDirectory, ".revisions", row.id, operationId);
-    const revisionArchivePath = path.join(revisionDirectory, path.basename(row.storageKey));
-    const revisionExtractedDirectory = path.join(revisionDirectory, "extracted");
-    let previousArchiveMoved = false;
-    let previousExtractedDirectoryMoved = false;
-    let newArchiveMoved = false;
-    let newExtractedDirectoryMoved = false;
-    let databaseUpdated = false;
-    let previousVersion: { id: string } | null = null;
-    this.storage.flowOperations.add(row.id);
-
-    try {
-      if (nextArchivePath !== currentArchivePath) {
-        const nextArchiveExists = await access(nextArchivePath).then(() => true).catch((error: unknown) => {
-          if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-            return false;
-          }
-          throw error;
-        });
-        if (nextArchiveExists) {
-          throw new ConflictException("File Archify đã có archive .archify tạm thời. Vui lòng thử lại sau.");
-        }
-      }
-      const inspection = await this.zipService.inspect(uploadPath);
-      previousVersion = await this.versionService.recordFlowVersion(user, row);
-      await mkdir(storageDirectory, { recursive: true });
-      await moveFileExclusive(uploadPath, stagedArchivePath);
-      const archiveSize = (await stat(stagedArchivePath)).size;
-      const extraction = await this.extractFlowFilesToDirectory(
-        stagedArchivePath,
-        stagedExtractedDirectory,
-        inspection,
-      );
-
-      await mkdir(revisionDirectory, { recursive: true });
-      await rename(currentArchivePath, revisionArchivePath);
-      previousArchiveMoved = true;
-      try {
-        await rename(currentExtractedDirectory, revisionExtractedDirectory);
-        previousExtractedDirectoryMoved = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-      }
-
-      await rename(stagedArchivePath, nextArchivePath);
-      newArchiveMoved = true;
-      await rename(stagedExtractedDirectory, currentExtractedDirectory);
-      newExtractedDirectoryMoved = true;
-
-      const uploadedAt = new Date().toISOString();
-      const updatedRow = this.database.orm.transaction((tx) => {
-        const updateResult = tx.update(flows).set({
-          originalFileName,
-          storageKey: nextStorageKey,
-          sizeBytes: archiveSize,
-          fileNamesJson: JSON.stringify(extraction.fileNames),
-          extractionStatus: "ready",
-          extractedBytes: extraction.extractedBytes,
-          entrypointFile: extraction.entrypointFile,
-          extractedAt: extraction.extractedAt,
-          uploadedAt,
-          uploadedBy: user.id,
-        }).where(and(eq(flows.id, row.id), isNull(flows.trashedAt))).run();
-        if (updateResult.changes !== 1) {
-          throw new NotFoundException("Không tìm thấy File Archify để cập nhật.");
-        }
-
-        const nextRow = tx.select().from(flows).where(and(eq(flows.id, row.id), isNull(flows.trashedAt))).get() as FlowRow | undefined;
-        if (!nextRow) {
-          throw new NotFoundException("Không tìm thấy File Archify để cập nhật.");
-        }
-        return nextRow;
-      });
-      databaseUpdated = true;
-
-      // The previous archive is retained for recovery. The old extracted tree is
-      // only needed while the filesystem and SQLite row are being swapped.
-      await this.searchIndex.indexFlow(updatedRow);
-      this.auditService.record({
-        actorId: user.id,
-        action: "flow.replaced",
-        entityKind: "flow",
-        entityId: row.id,
-        metadata: { sizeBytes: archiveSize, fileCount: extraction.fileNames.length },
-      });
-      await rm(revisionExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      this.workspace.invalidateWorkspaceCache();
-      return mapFlow(updatedRow);
-    } catch (error) {
-      if (newExtractedDirectoryMoved) {
-        await rm(currentExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      } else {
-        await rm(stagedExtractedDirectory, { recursive: true, force: true }).catch(() => undefined);
-      }
-      if (newArchiveMoved) {
-        await rm(nextArchivePath, { force: true }).catch(() => undefined);
-      } else {
-        await rm(stagedArchivePath, { force: true }).catch(() => undefined);
-      }
-      if (previousExtractedDirectoryMoved) {
-        await rename(revisionExtractedDirectory, currentExtractedDirectory).catch(() => undefined);
-      }
-      if (previousArchiveMoved) {
-        await rename(revisionArchivePath, currentArchivePath).catch(() => undefined);
-      }
-      if (databaseUpdated) {
-        this.database.orm.update(flows).set({
-          title: row.title,
-          categoryId: row.categoryId,
-          originalFileName: row.originalFileName,
-          storageKey: row.storageKey,
-          sizeBytes: row.sizeBytes,
-          fileNamesJson: row.fileNamesJson,
-          extractionStatus: row.extractionStatus,
-          extractedBytes: row.extractedBytes,
-          entrypointFile: row.entrypointFile,
-          extractedAt: row.extractedAt,
-          uploadedAt: row.uploadedAt,
-          uploadedBy: row.uploadedBy,
-        }).where(eq(flows.id, row.id)).run();
-        await this.searchIndex.indexFlow(row).catch(() => undefined);
-      }
-      if (previousVersion) {
-        await this.versionService.discard(previousVersion.id);
-      }
-      throw error;
-    } finally {
-      this.storage.flowOperations.delete(row.id);
-      releaseExpensiveOperation();
-    }
+    return this.files.archify.updateFlow(user, flowId, input);
   }
 
   async updateFlowDetails(user: AuthUser, flowId: string, input: UpdateFlowDetailsDto) {
-    const row = this.database.orm
-      .select()
-      .from(flows)
-      .where(and(eq(flows.id, flowId), isNull(flows.trashedAt)))
-      .get() as FlowRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File Archify.");
-    }
-
-    const title = input.title.trim();
-    const normalizedCategoryId = input.categoryId === undefined
-      ? row.categoryId
-      : input.categoryId?.trim() || null;
-    if (title.length < 2 || title.length > 120) {
-      throw new BadRequestException("Tên File Archify phải dài từ 2 đến 120 ký tự.");
-    }
-    if (normalizedCategoryId) {
-      const categoryExists = this.database.orm
-        .select({ id: categories.id })
-        .from(categories)
-        .where(and(eq(categories.id, normalizedCategoryId), isNull(categories.trashedAt)))
-        .get();
-      if (!categoryExists) {
-        throw new NotFoundException("Folder của File Archify không tồn tại.");
-      }
-    }
-
-    await this.versionService.recordFlowVersion(user, row);
-    const updateResult = this.database.orm.update(flows).set({
-      title,
-      categoryId: normalizedCategoryId,
-    }).where(and(eq(flows.id, row.id), isNull(flows.trashedAt))).run();
-    if (updateResult.changes !== 1) {
-      throw new NotFoundException("Không tìm thấy File Archify để cập nhật.");
-    }
-
-    const updatedRow = this.database.orm
-      .select()
-      .from(flows)
-      .where(and(eq(flows.id, row.id), isNull(flows.trashedAt)))
-      .get() as FlowRow | undefined;
-    if (!updatedRow) {
-      throw new NotFoundException("Không tìm thấy File Archify để cập nhật.");
-    }
-    await this.searchIndex.indexFlow(updatedRow);
-    this.auditService.record({
-      actorId: user.id,
-      action: "flow.updated",
-      entityKind: "flow",
-      entityId: row.id,
-      metadata: { categoryChanged: row.categoryId !== normalizedCategoryId },
-    });
-    this.workspace.invalidateWorkspaceCache();
-    return mapFlow(updatedRow);
+    return this.files.archify.updateFlowDetails(user, flowId, input);
   }
 
   async pasteItems(user: AuthUser, input: PasteItemsDto) {
@@ -1427,113 +715,14 @@ export class WikiService {
   }
 
   async extractExistingFlow(user: AuthUser, flowId: string) {
-    const row = this.database.orm
-      .select()
-      .from(flows)
-      .where(and(eq(flows.id, flowId), isNull(flows.trashedAt)))
-      .get() as FlowRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File Archify.");
-    }
-    if (this.storage.flowOperations.has(row.id)) {
-      throw new ConflictException("File Archify đang có một thao tác khác. Vui lòng thử lại sau.");
-    }
-    const releaseExpensiveOperation = this.expensiveOperationGate.enter();
-    this.storage.flowOperations.add(row.id);
-
-    try {
-      try {
-        const archivePath = this.storage.storagePath(row.storageKey);
-        const inspection = await this.zipService.inspect(archivePath);
-        const extraction = await this.extractFlowFiles(row.id, archivePath, inspection);
-        this.database.orm.update(flows).set({
-          fileNamesJson: JSON.stringify(extraction.fileNames),
-          extractionStatus: "ready",
-          extractedBytes: extraction.extractedBytes,
-          entrypointFile: extraction.entrypointFile,
-          extractedAt: extraction.extractedAt,
-        }).where(and(eq(flows.id, row.id), isNull(flows.trashedAt))).run();
-      } catch (error) {
-        this.database.orm.update(flows).set({ extractionStatus: "failed" }).where(and(eq(flows.id, row.id), isNull(flows.trashedAt))).run();
-        throw error;
-      }
-
-      const updatedRow = this.database.orm
-        .select()
-        .from(flows)
-        .where(and(eq(flows.id, row.id), isNull(flows.trashedAt)))
-        .get() as FlowRow;
-      await this.searchIndex.indexFlow(updatedRow);
-      this.auditService.record({
-        actorId: user.id,
-        action: "flow.extracted",
-        entityKind: "flow",
-        entityId: row.id,
-        metadata: { fileCount: mapFlow(updatedRow).fileNames.length },
-      });
-      return mapFlow(updatedRow);
-    } finally {
-      this.workspace.invalidateWorkspaceCache();
-      this.storage.flowOperations.delete(row.id);
-      releaseExpensiveOperation();
-    }
+    return this.files.archify.extractExistingFlow(user, flowId);
   }
 
   async getFlowArchive(flowId: string) {
-    const row = this.database.orm
-      .select()
-      .from(flows)
-      .where(and(eq(flows.id, flowId), isNull(flows.trashedAt)))
-      .get() as FlowRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File Archify.");
-    }
-    const flow = mapFlow(row);
-    const filePath = this.storage.storagePath(flow.storageKey);
-    try {
-      return { flow, filePath, sizeBytes: (await stat(filePath)).size };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new NotFoundException("Không tìm thấy archive của File Archify.");
-      }
-      throw error;
-    }
+    return this.files.archify.getFlowArchive(flowId);
   }
 
   async getFlowEntrypoint(flowId: string, options: { showZoomControls?: boolean } = {}) {
-    const row = this.database.orm
-      .select()
-      .from(flows)
-      .where(and(eq(flows.id, flowId), isNull(flows.trashedAt)))
-      .get() as FlowRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File Archify.");
-    }
-
-    const flow = mapFlow(row);
-    if (flow.extractionStatus !== "ready" || !flow.entrypointFile) {
-      throw new BadRequestException("File Archify chưa sẵn sàng để xem. Hãy kiểm tra và giải nén trước.");
-    }
-
-    const extractedDirectory = this.storage.extractedDirectory(flow.id);
-    const entrypoint = path.posix.normalize(flow.entrypointFile.replaceAll("\\", "/"));
-    if (entrypoint.startsWith("/") || entrypoint === ".." || entrypoint.startsWith("../")) {
-      throw new BadRequestException("Đường dẫn HTML của File Archify không hợp lệ.");
-    }
-
-    const entrypointPath = path.resolve(extractedDirectory, ...entrypoint.split("/"));
-    if (!entrypointPath.startsWith(`${path.resolve(extractedDirectory)}${path.sep}`)) {
-      throw new BadRequestException("Đường dẫn HTML của File Archify không hợp lệ.");
-    }
-
-    try {
-      const html = await readFile(entrypointPath);
-      return { flow, html: options.showZoomControls ? addEmbedZoomControls(html) : html };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new NotFoundException("Không tìm thấy tệp HTML của File Archify.");
-      }
-      throw error;
-    }
+    return this.files.archify.getFlowEntrypoint(flowId, options);
   }
 }
