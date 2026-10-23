@@ -50,6 +50,7 @@ import { WikiProfilePage } from "@/components/wiki-profile-page";
 import { MacDesktopShell, type MacDesktopCommand } from "@/components/wiki-mac-desktop";
 import { AuthCard } from "@/components/wiki-workspace/auth-card";
 import { useOtpLogin } from "@/components/wiki-workspace/use-otp-login";
+import { useWorkspaceSearch } from "@/components/wiki-workspace/use-workspace-search";
 import { CategoryDeleteConfirmationDetails } from "@/components/wiki-workspace/category-delete-confirmation-details";
 import { WikiFlowDirectory } from "@/components/wiki-workspace/flow-directory";
 import { PasteConfirmationDetails } from "@/components/wiki-workspace/paste-confirmation-details";
@@ -105,8 +106,6 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
   const [hasTrashItems, setHasTrashItems] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<WikiConfirmRequest | null>(null);
   const [directoryMutationBusy, setDirectoryMutationBusy] = useState(false);
-  const [searchPage, setSearchPage] = useState(1);
-  const [searchItems, setSearchItems] = useState<WikiSearchApiItem[]>([]);
   const data = workspaceQuery.data ?? null;
   const query = useWikiWorkspaceStore((state) => state.query);
   const setQuery = useWikiWorkspaceStore((state) => state.setQuery);
@@ -286,38 +285,11 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     }
   }, [authStatus, mode, router, session]);
 
-  const normalizedQuery = normalizeWikiSearchQuery(query);
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(normalizedQuery);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearchQuery(normalizedQuery);
-      setSearchPage(1);
-      setSearchItems([]);
-    }, 240);
-    return () => window.clearTimeout(timer);
-  }, [normalizedQuery]);
-  const searchQuery = useWikiSearchQuery(debouncedSearchQuery, {
+  const { normalizedQuery, searchResults, searchQuery, searchItems, nextSearchPage } = useWorkspaceSearch({
+    query,
+    data,
     enabled: Boolean(session) && mode === "explorer",
-    page: searchPage,
   });
-  useEffect(() => {
-    if (!searchQuery.data) {
-      return;
-    }
-    setSearchItems((current) => {
-      if (searchPage === 1) {
-        return searchQuery.data.items;
-      }
-      const seen = new Set(current.map((item) => `${item.kind}:${item.id}`));
-      return [...current, ...searchQuery.data.items.filter((item) => !seen.has(`${item.kind}:${item.id}`))];
-    });
-  }, [searchPage, searchQuery.data]);
-  const searchResults = useMemo(
-    () => normalizedQuery
-      ? mapWikiSearchResults(data?.categories ?? [], data?.flows ?? [], data?.documents ?? [], searchItems)
-      : [],
-    [data, normalizedQuery, searchItems],
-  );
   const visibleUploadedFlows = useMemo(() => {
     if (!data) {
       return [];
@@ -1033,7 +1005,7 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
                       searchLoading={Boolean(normalizedQuery) && (searchQuery.isLoading || searchQuery.isFetching)}
                       searchError={searchQuery.error ? wikiErrorMessage(searchQuery.error, "Không thể tìm theo tên file.") : null}
                       searchHasMore={Boolean(searchQuery.data && searchItems.length < searchQuery.data.total)}
-                      onSearchPageNext={() => setSearchPage((page) => page + 1)}
+                      onSearchPageNext={nextSearchPage}
                       isAdmin={isAdmin}
                       onSelectCategory={handleSelectCategory}
                       onAdminCommand={handleAdminCommand}
