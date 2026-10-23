@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { UserCircle } from "@phosphor-icons/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
@@ -27,7 +27,9 @@ import { DocumentReader } from "@/components/document-reader";
 import { WikiProfilePage } from "@/components/wiki-profile-page";
 import { MacDesktopShell, type MacDesktopCommand } from "@/components/wiki-mac-desktop";
 import { AuthCard } from "@/components/wiki-workspace/auth-card";
+import { useAdminDeepLink } from "@/components/wiki-workspace/use-admin-deep-link";
 import { useOtpLogin } from "@/components/wiki-workspace/use-otp-login";
+import { useSessionMonitor } from "@/components/wiki-workspace/use-session-monitor";
 import { useWorkspaceClipboard } from "@/components/wiki-workspace/use-workspace-clipboard";
 import { useWorkspaceDeletion } from "@/components/wiki-workspace/use-workspace-deletion";
 import { useWorkspaceSearch } from "@/components/wiki-workspace/use-workspace-search";
@@ -98,8 +100,6 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     data && hasClipboardItems && clipboard
       ? getPasteBlockedReason(data, clipboard, destinationCategoryId)
       : null;
-  const sessionPollErrorShown = useRef(false);
-  const adminDeepLinkHandledRef = useRef(false);
 
   const returnToLogin = useCallback((message = "", tone: WikiToastTone = "error") => {
     dismissWikiToasts();
@@ -185,69 +185,7 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     showWikiToast(wikiErrorMessage(workspaceQuery.error, "Không thể tải dữ liệu Lumiere Explorer."));
   }, [returnToLogin, workspaceQuery.error]);
 
-  useEffect(() => {
-    if (!session) {
-      return undefined;
-    }
-
-    const requestController = new AbortController();
-    const checkSession = async () => {
-      try {
-        const result = await apiRequest<{ user: WikiUser | null }>("/auth/session", { signal: requestController.signal });
-        sessionPollErrorShown.current = false;
-        if (!result.user) {
-          returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-        }
-      } catch (error) {
-        if (requestController.signal.aborted) {
-          return;
-        }
-        if (isUnauthorizedError(error)) {
-          returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
-        } else if (!sessionPollErrorShown.current) {
-          sessionPollErrorShown.current = true;
-          showWikiToast(wikiErrorMessage(error, "Không thể kiểm tra phiên đăng nhập."));
-        }
-      }
-    };
-
-    const intervalId = window.setInterval(() => {
-      void checkSession();
-    }, 30_000);
-
-    return () => {
-      window.clearInterval(intervalId);
-      requestController.abort();
-    };
-  }, [returnToLogin, session]);
-
-  useEffect(() => {
-    if (!session) {
-      return undefined;
-    }
-
-    let refreshInFlight = false;
-    const refreshWhenVisible = () => {
-      if (document.visibilityState !== "visible" || refreshInFlight) {
-        return;
-      }
-
-      refreshInFlight = true;
-      void refreshWorkspace().finally(() => {
-        refreshInFlight = false;
-      });
-    };
-
-    window.addEventListener("focus", refreshWhenVisible);
-    window.addEventListener("pageshow", refreshWhenVisible);
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-
-    return () => {
-      window.removeEventListener("focus", refreshWhenVisible);
-      window.removeEventListener("pageshow", refreshWhenVisible);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-    };
-  }, [refreshWorkspace, session]);
+  useSessionMonitor({ session, returnToLogin, refreshWorkspace });
 
   useEffect(() => {
     if (authStatus !== "ready") {
@@ -347,59 +285,8 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     returnToLogin,
   });
 
-  useEffect(() => {
-    if (!session || !data || !isAdmin || adminDeepLinkHandledRef.current) {
-      return;
-    }
 
-    const url = new URL(window.location.href);
-    const commandName = url.searchParams.get("adminCommand");
-    if (!commandName) {
-      return;
-    }
-
-    const resolveCategoryId = (value: string | null) => {
-      if (!value || value === "root") {
-        return null;
-      }
-      return data.categories.some((category) => category.id === value) ? value : null;
-    };
-
-    let command: WikiAdminCommandRequest | null = null;
-    if (commandName === "create-category") {
-      command = { type: "create-category", parentId: resolveCategoryId(url.searchParams.get("parent")) };
-    } else if (commandName === "upload-flow") {
-      command = { type: "upload-flow", categoryId: resolveCategoryId(url.searchParams.get("category")) };
-    } else if (commandName === "edit-category") {
-      const categoryId = url.searchParams.get("category");
-      if (categoryId && data.categories.some((category) => category.id === categoryId)) {
-        command = { type: "edit-category", categoryId };
-      }
-    } else if (commandName === "edit-flow") {
-      const flowId = url.searchParams.get("flow");
-      if (flowId && data.flows.some((flow) => flow.id === flowId)) {
-        command = { type: "edit-flow", flowId };
-      }
-    } else if (commandName === "users") {
-      command = { type: "users" };
-    } else if (commandName === "backup") {
-      command = { type: "backup" };
-    } else if (commandName === "restore") {
-      command = { type: "restore" };
-    } else if (commandName === "trash") {
-      command = { type: "trash" };
-    }
-
-    adminDeepLinkHandledRef.current = true;
-    url.searchParams.delete("adminCommand");
-    url.searchParams.delete("parent");
-    url.searchParams.delete("category");
-    url.searchParams.delete("flow");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-    if (command) {
-      setAdminCommand(command);
-    }
-  }, [data, isAdmin, session]);
+  useAdminDeepLink({ session, data, isAdmin, onCommand: setAdminCommand });
 
   const handleAdminCommand = (command: WikiAdminCommandRequest) => {
     if (isAdmin) {
