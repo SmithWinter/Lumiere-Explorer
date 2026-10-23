@@ -4,25 +4,27 @@ import Script from "next/script";
 
 import { WikiQueryProvider } from "@/components/wiki-query-provider";
 import { WikiToaster } from "@/components/wiki-toaster";
+// Tokens and reset first. The order of the style imports below is the cascade:
+// later files intentionally override earlier ones, so do not sort them.
 import "./globals.css";
-import "./styles/01-documents.css";
-import "./styles/02-drive-surfaces.css";
-import "./styles/03-workspace-base.css";
-import "./styles/04-finder.css";
-import "./styles/05-upload.css";
-import "./styles/06-explorer-header.css";
-import "./styles/07-settings-profile.css";
-import "./styles/08-login.css";
-import "./styles/09-desktop-shell.css";
-import "./styles/10-finder-geometry.css";
-import "./styles/11-terminal-admin.css";
-import "./styles/12-trash.css";
-import "./styles/13-login-notifications.css";
-import "./styles/14-windows.css";
-import "./styles/15-bootloader.css";
-import "./styles/16-landing.css";
-import "./styles/17-reader-cards.css";
-import "./styles/18-totp.css";
+import "./styles/documents.css";
+import "./styles/drive-surfaces.css";
+import "./styles/workspace-base.css";
+import "./styles/finder.css";
+import "./styles/upload.css";
+import "./styles/explorer-header.css";
+import "./styles/settings-profile.css";
+import "./styles/login.css";
+import "./styles/desktop-shell.css";
+import "./styles/finder-geometry.css";
+import "./styles/terminal-admin.css";
+import "./styles/trash.css";
+import "./styles/login-notifications.css";
+import "./styles/windows.css";
+import "./styles/bootloader.css";
+import "./styles/landing.css";
+import "./styles/reader-cards.css";
+import "./styles/totp.css";
 
 const geist = Geist({
   variable: "--font-sans",
