@@ -34,17 +34,18 @@ const FRIENDLY_ERROR_MESSAGES = [
 
 const VIETNAMESE_MESSAGE_PATTERN = /[À-ỹĐđ]/;
 
-// The parameter is part of the callers' contract (wikiErrorMessage passes it) but the
-// result always falls back to the generic message; kept so call sites stay unchanged.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+/**
+ * Turns a raw error text into something a Vietnamese-speaking user can read. Known English validator and
+ * multipart texts are translated; any other non-Vietnamese or generic text becomes `fallback`.
+ */
 export function normalizeWikiErrorMessage(message: unknown, fallback = UNKNOWN_LUMIERE_ERROR_MESSAGE) {
   if (typeof message !== "string" || !message.trim()) {
-    return UNKNOWN_LUMIERE_ERROR_MESSAGE;
+    return fallback;
   }
 
   const normalized = message.trim();
-  if (/^(bad request|validation failed)$/i.test(normalized)) {
-    return UNKNOWN_LUMIERE_ERROR_MESSAGE;
+  if (normalized === UNKNOWN_LUMIERE_ERROR_MESSAGE || /^(bad request|validation failed)$/i.test(normalized)) {
+    return fallback;
   }
 
   const friendlyMessage = FRIENDLY_ERROR_MESSAGES.find(({ pattern }) => pattern.test(normalized))?.message;
@@ -54,7 +55,7 @@ export function normalizeWikiErrorMessage(message: unknown, fallback = UNKNOWN_L
 
   return VIETNAMESE_MESSAGE_PATTERN.test(normalized)
     ? normalized
-    : UNKNOWN_LUMIERE_ERROR_MESSAGE;
+    : fallback;
 }
 
 export function wikiErrorMessage(error: unknown, fallback: string) {

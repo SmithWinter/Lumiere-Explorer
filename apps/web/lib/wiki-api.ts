@@ -45,12 +45,17 @@ const STATUS_ERROR_MESSAGES: Record<number, string> = {
   507: "Máy chủ không đủ dung lượng trống để nhận tệp. Vui lòng liên hệ admin.",
 };
 
-/** Message for a failed response: the server's Vietnamese text when it sent one, else a status-specific text, else the fallback. */
-export function apiErrorMessage(payload: ApiError | null | undefined, fallback: string, status?: number) {
+/**
+ * Message for a failed response: the server's Vietnamese text when it sent one, else a status-specific text,
+ * else the fallback. The generic fallback lets `wikiErrorMessage` swap in the caller's action-specific text.
+ */
+export function apiErrorMessage(payload: ApiError | null | undefined, fallback = UNKNOWN_LUMIERE_ERROR_MESSAGE, status?: number) {
   const message = Array.isArray(payload?.message) ? payload.message.join(" ") : payload?.message;
-  const normalized = normalizeWikiErrorMessage(message ?? payload?.error, fallback);
-  const statusMessage = status === undefined ? undefined : STATUS_ERROR_MESSAGES[status];
-  return statusMessage && normalized === UNKNOWN_LUMIERE_ERROR_MESSAGE ? statusMessage : normalized;
+  const normalized = normalizeWikiErrorMessage(message ?? payload?.error);
+  if (normalized !== UNKNOWN_LUMIERE_ERROR_MESSAGE) {
+    return normalized;
+  }
+  return (status === undefined ? undefined : STATUS_ERROR_MESSAGES[status]) ?? fallback;
 }
 
 async function withApiTimeout<T>(
@@ -111,7 +116,7 @@ export async function apiRequest<T>(url: string, init?: ApiRequestInit) {
   return withApiTimeout(url, requestInit, async (response) => {
     const responsePayload = await response.json().catch(() => ({})) as (T & ApiError) | null;
     if (!response.ok) {
-      throw new ApiRequestError(apiErrorMessage(responsePayload, "Không thể hoàn tất request.", response.status), response.status, responsePayload?.code, responsePayload);
+      throw new ApiRequestError(apiErrorMessage(responsePayload, undefined, response.status), response.status, responsePayload?.code, responsePayload);
     }
     return responsePayload as T;
   }, timeoutMs);
@@ -128,7 +133,7 @@ export async function apiText(url: string, init?: RequestInit) {
       } catch {
         payload = null;
       }
-      throw new ApiRequestError(apiErrorMessage(payload, "Không thể đọc nội dung tài liệu.", response.status), response.status, payload?.code, payload);
+      throw new ApiRequestError(apiErrorMessage(payload, undefined, response.status), response.status, payload?.code, payload);
     }
     return body;
   }, LUMIERE_API_TIMEOUT_MS);
