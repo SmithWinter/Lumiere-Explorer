@@ -35,6 +35,8 @@ services:
   backend:
     image: ghcr.io/${WIKIEXPLORER_GHCR_OWNER:?WIKIEXPLORER_GHCR_OWNER is required}/lumiere-explorer-backend:${WIKIEXPLORER_IMAGE_TAG:-main}
     restart: unless-stopped
+    # Uploads and downloads stream from disk; the limit stops a runaway process from taking the VPS down.
+    mem_limit: 768m
     expose:
       - "4000"
     environment:

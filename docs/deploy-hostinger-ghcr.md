@@ -14,6 +14,8 @@ GitHub Actions
        lumiere_explorer_data                 -> /var/lib/lumiere-explorer
 ```
 
+Container backend được giới hạn `mem_limit: 768m` trong `docker-compose.yml`. Upload và download đều stream từ đĩa nên lúc chạy bình thường backend dùng khoảng 200 MB. Nếu `docker inspect` cho thấy `OOMKilled=true`, xem log và `docker stats` trước khi nâng giới hạn. Log ứng dụng tự xoay vòng khi đạt 10 MB và giữ 5 file cũ trong `logs/` của volume.
+
 Frontend build đã đóng gói `WIKIEXPLORER_NEXT_PUBLIC_API_URL=/api`. Vì vậy browser dùng cùng domain cho API, session cookie không cần phụ thuộc một API hostname khác. Không đổi biến này ở runtime để mong đổi API origin; muốn đổi origin phải build image mới.
 
 ## 1. Chuẩn bị GitHub

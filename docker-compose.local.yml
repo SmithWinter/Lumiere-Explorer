@@ -6,6 +6,8 @@ services:
       context: .
       dockerfile: docker/backend.Dockerfile
     restart: unless-stopped
+    # Uploads and downloads stream from disk; the limit stops a runaway process from taking the VPS down.
+    mem_limit: 768m
     ports:
       - "${WIKIEXPLORER_BACKEND_HOST_PORT:-4000}:4000"
     environment:
