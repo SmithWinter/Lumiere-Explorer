@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 
 import type { AuthUser } from "../common/types";
@@ -124,9 +124,35 @@ const AUDIT_ACTION_GROUPS: Record<string, readonly string[]> = {
   ],
 };
 
+/** Audit events older than this are deleted. */
+export const AUDIT_RETENTION_MONTHS = 6;
+const AUDIT_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
-export class AuditService {
+export class AuditService implements OnModuleInit, OnModuleDestroy {
+  private pruneTimer: NodeJS.Timeout | null = null;
+
   constructor(private readonly database: DatabaseService) {}
+
+  onModuleInit() {
+    this.pruneExpired();
+    this.pruneTimer = setInterval(() => this.pruneExpired(), AUDIT_PRUNE_INTERVAL_MS);
+    this.pruneTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.pruneTimer) {
+      clearInterval(this.pruneTimer);
+      this.pruneTimer = null;
+    }
+  }
+
+  /** Deletes audit events older than the retention window and returns how many were removed. */
+  pruneExpired(now = new Date()) {
+    const cutoff = new Date(now);
+    cutoff.setMonth(cutoff.getMonth() - AUDIT_RETENTION_MONTHS);
+    return this.database.db.prepare("DELETE FROM audit_events WHERE created_at < ?").run(cutoff.toISOString()).changes;
+  }
 
   record(input: AuditRecordInput) {
     if (!AUDIT_ACTIONS.has(input.action)) {

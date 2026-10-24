@@ -109,3 +109,36 @@ test("audit allowlists profile changes and keeps the user actor visible to admin
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("audit keeps six months of events and deletes older ones", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "lumiere-audit-retention-"));
+  const previousDataDirectory = process.env.WIKIEXPLORER_DATA_DIR;
+  process.env.WIKIEXPLORER_DATA_DIR = directory;
+  const database = new DatabaseService();
+  try {
+    database.onModuleInit();
+    database.db.prepare(`
+      INSERT INTO users (id, email, role, is_active, created_at, last_login_at)
+      VALUES ('audit-user', 'audit@example.test', 'admin', 1, ?, '')
+    `).run(new Date().toISOString());
+    const audit = new AuditService(database);
+    for (const entityId of ["old", "recent"]) {
+      audit.record({ actorId: "audit-user", action: "flow.created", entityKind: "flow", entityId });
+    }
+    const now = new Date("2026-10-24T00:00:00.000Z");
+    database.db.prepare("UPDATE audit_events SET created_at = ? WHERE entity_id = 'old'").run("2026-04-01T00:00:00.000Z");
+    database.db.prepare("UPDATE audit_events SET created_at = ? WHERE entity_id = 'recent'").run("2026-05-01T00:00:00.000Z");
+
+    assert.equal(audit.pruneExpired(now), 1);
+    const remaining = database.db.prepare("SELECT entity_id AS entityId FROM audit_events").all() as Array<{ entityId: string }>;
+    assert.deepEqual(remaining.map((row) => row.entityId), ["recent"]);
+  } finally {
+    database.onModuleDestroy();
+    if (previousDataDirectory === undefined) {
+      delete process.env.WIKIEXPLORER_DATA_DIR;
+    } else {
+      process.env.WIKIEXPLORER_DATA_DIR = previousDataDirectory;
+    }
+    await rm(directory, { recursive: true, force: true });
+  }
+});
