@@ -22,6 +22,11 @@ export function stagedUploadDirectory() {
   return path.join(wikiDataDirectory(), ".uploads");
 }
 
+/** Resumable upload sessions live in their own subdirectory so the legacy staging sweep never touches them. */
+export function uploadSessionsDirectory() {
+  return path.join(stagedUploadDirectory(), "sessions");
+}
+
 export const stagedUploadStorage = diskStorage({
   destination: (_request, _file, callback) => {
     const directory = stagedUploadDirectory();
@@ -64,8 +69,13 @@ export function stagedUploadPath(file: Pick<Express.Multer.File, "path"> | undef
 /**
  * Moves a file without ever replacing an existing target, matching the `wx`
  * semantics the services used when they wrote buffers directly.
+ *
+ * A file that belongs to a resumable upload session is only linked or copied:
+ * the session (and its lease) outlives the move so the client can retry after a
+ * failure, and the lease owner deletes it once the operation has committed.
  */
 export async function moveFileExclusive(sourcePath: string, targetPath: string) {
+  const keepSource = path.dirname(path.resolve(sourcePath)) === path.resolve(uploadSessionsDirectory());
   try {
     await link(sourcePath, targetPath);
   } catch (error) {
@@ -75,7 +85,9 @@ export async function moveFileExclusive(sourcePath: string, targetPath: string) 
     }
     await copyFile(sourcePath, targetPath, constants.COPYFILE_EXCL);
   }
-  await unlink(sourcePath).catch(() => undefined);
+  if (!keepSource) {
+    await unlink(sourcePath).catch(() => undefined);
+  }
 }
 
 /** Copies a file without replacing an existing target. */

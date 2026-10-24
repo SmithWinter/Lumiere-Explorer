@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { AuthUser } from "../common/types";
 import { DatabaseService } from "../database/database.service";
 
-export type AuditEntityKind = "category" | "flow" | "document" | "user" | "backup" | "workspace" | "version";
+export type AuditEntityKind = "category" | "flow" | "document" | "user" | "backup" | "workspace" | "version" | "upload";
 export type AuditAction =
   | "category.created"
   | "category.updated"
@@ -37,7 +37,8 @@ export type AuditAction =
   | "user.access_granted"
   | "user.access_revoked"
   | "user.deleted"
-  | "user.profile_updated";
+  | "user.profile_updated"
+  | "upload.rejected";
 
 export type AuditRecordInput = {
   actorId: string;
@@ -93,6 +94,7 @@ const AUDIT_ACTIONS: ReadonlySet<string> = new Set([
   "user.access_revoked",
   "user.deleted",
   "user.profile_updated",
+  "upload.rejected",
 ]);
 
 const AUDIT_ACTION_GROUPS: Record<string, readonly string[]> = {

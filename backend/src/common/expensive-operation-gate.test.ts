@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { ConflictException } from "@nestjs/common";
 
 import {
+  EXPENSIVE_OPERATION_BUSY_CODE,
   EXPENSIVE_OPERATION_CONFLICT_MESSAGE,
   ExpensiveOperationGate,
 } from "./expensive-operation-gate";
@@ -16,7 +17,8 @@ test("rejects concurrent operations with a stable conflict response", () => {
     () => gate.enter(),
     (error: unknown) => error instanceof ConflictException
       && error.getStatus() === 409
-      && error.message === EXPENSIVE_OPERATION_CONFLICT_MESSAGE,
+      && error.message === EXPENSIVE_OPERATION_CONFLICT_MESSAGE
+      && (error.getResponse() as { code?: string }).code === EXPENSIVE_OPERATION_BUSY_CODE,
   );
 
   release();

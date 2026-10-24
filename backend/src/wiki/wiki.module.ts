@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 
 import { AuthModule } from "../auth/auth.module";
 import { AuditModule } from "../audit/audit.module";
+import { UploadsModule } from "../uploads/uploads.module";
 import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { DatabaseModule } from "../database/database.module";
 import { BackupService } from "../database/backup/backup.service";
@@ -20,7 +21,7 @@ import { SearchIndexService } from "./search/search-index.service";
 import { VersionService } from "./versions/version.service";
 
 @Module({
-  imports: [AuthModule, AuditModule, DatabaseModule],
+  imports: [AuthModule, AuditModule, DatabaseModule, UploadsModule],
   controllers: [
     WikiWorkspaceController,
     WikiFoldersController,

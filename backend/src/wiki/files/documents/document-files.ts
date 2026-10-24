@@ -16,6 +16,7 @@ import { documents, categories } from "../../../database/schema";
 import { uploadConflictException } from "../../uploads/upload-conflict";
 import { DocumentRow, DocumentContent, documentContentSize, mapDocument } from "../../shared/wiki-records";
 import type { CreateMarkdownDocumentDto } from "../../dto/create-markdown-document.dto";
+import { rejectInvalidUpload } from "../../../common/invalid-upload-file.exception";
 import { copyFileExclusive, stagedUploadPath } from "../../../common/staged-upload";
 import { documentFileDefinitionForName } from "../../../common/document-file";
 import type { UpdateDocumentDto } from "../../dto/update-document.dto";
@@ -65,7 +66,7 @@ export class DocumentFiles {
     if (!definition) {
       throw new BadRequestException("Chỉ hỗ trợ tệp .pdf, .md, .markdown, .png, .jpg, .jpeg, .gif hoặc .webp.");
     }
-    const content = await validateUploadedDocument(uploadPath, file.size, definition);
+    const content = await rejectInvalidUpload(() => validateUploadedDocument(uploadPath, file.size, definition));
     const title = normalizeDocumentTitle(input.title, documentTitleFromFileName(file.originalname));
     const categoryId = this.normalizeDocumentCategoryId(input.categoryId);
     return this.createDocumentFile(user, {

@@ -94,7 +94,7 @@ function buildZip(entries: ZipEntryFixture[]) {
   return Buffer.concat([...localParts, centralDirectory, endOfDirectory]);
 }
 
-function validArchifyZip() {
+function validArchifyZip(extraHtmlBytes = 0) {
   const candidate = Buffer.from(JSON.stringify({
     schema_version: 2,
     diagram_type: "workflow",
@@ -107,10 +107,10 @@ function validArchifyZip() {
     edges: [],
     cards: [],
   }));
-  const html = Buffer.from('<!doctype html><html><head><meta name="generator" content="archify 2"><meta name="archify-reader-contract" content="v1"></head><body></body></html>');
+  const html = Buffer.from('<!doctype html><html><head><meta name="generator" content="archify 2"><meta name="archify-reader-contract" content="v1"></head><body></body></html>' + " ".repeat(extraHtmlBytes));
   return buildZip([
     { name: "candidate.json", payload: candidate },
-    { name: "index.html", payload: html },
+    { name: "index.html", payload: html, compressionMethod: extraHtmlBytes > 0 ? 8 : 0 },
   ]);
 }
 
@@ -141,8 +141,17 @@ test("previews a valid Archify package without persisting it", async () => {
   assert.equal(preview.archify.schemaVersion, 2);
   assert.equal(preview.entrypointFile, "index.html");
   assert.deepEqual(preview.fileNames, ["candidate.json", "index.html"]);
-  assert.match(preview.previewHtml, /archify-reader-contract/);
+  assert.match(preview.previewHtml ?? "", /archify-reader-contract/);
   assert.deepEqual((await readdir(workDirectory)).filter((entry) => !entry.endsWith(".archify")), []);
+});
+
+test("omits the preview HTML when the entry point is larger than the preview limit", async () => {
+  const service = new ZipService();
+  const archivePath = await writeArchive(validArchifyZip(5 * 1024 * 1024 + 1));
+  const preview = await service.preview(archivePath);
+
+  assert.equal(preview.previewHtml, null);
+  assert.equal(preview.entrypointFile, "index.html");
 });
 
 test("extracts entries to disk through the streaming inflater", async () => {

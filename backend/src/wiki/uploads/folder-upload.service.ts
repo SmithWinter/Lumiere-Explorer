@@ -7,6 +7,7 @@ import type { AuthUser } from "../../common/types";
 import { MAX_FOLDER_UPLOAD_ITEMS, MAX_FOLDER_UPLOAD_TOTAL_BYTES, type CreateFolderUploadJobDto } from "./folder-upload.dto";
 import { MAX_MARKDOWN_DOCUMENT_BYTES, MAX_WIKI_UPLOAD_BYTES } from "./upload-limits";
 import { uploadConflictException } from "./upload-conflict";
+import { UploadSessionsService } from "../../uploads/upload-sessions.service";
 
 export * from "./folder-upload.shared";
 
@@ -14,7 +15,10 @@ export * from "./folder-upload.shared";
 export class FolderUploadService {
   readonly jobs = new Map<string, FolderUploadJob>();
 
-  constructor(readonly wikiService: WikiService) {}
+  constructor(
+    readonly wikiService: WikiService,
+    private readonly uploads: UploadSessionsService,
+  ) {}
 
   createJob(user: AuthUser, input: CreateFolderUploadJobDto) {
     this.pruneJobs();
@@ -94,6 +98,7 @@ export class FolderUploadService {
       targetCategoryId,
       overwrite: input.overwrite ?? false,
       items,
+      uploadIds: new Set(),
     };
     if (!job.overwrite) {
       const conflicts = items.flatMap((item) => {
@@ -114,10 +119,12 @@ export class FolderUploadService {
 
   getProgress(user: AuthUser, jobId: string) {
     this.pruneJobs();
-    return this.getProgressForJob(this.requireJob(user, jobId));
+    const job = this.requireJob(user, jobId);
+    this.extendJob(job);
+    return this.getProgressForJob(job);
   }
 
-  async uploadItem(user: AuthUser, jobId: string, itemId: string, file: Express.Multer.File) {
+  async uploadItem(user: AuthUser, jobId: string, itemId: string, file: Express.Multer.File | undefined, uploadId?: string) {
     this.pruneJobs();
     const job = this.requireJob(user, jobId);
     if (job.expired) {
@@ -136,30 +143,49 @@ export class FolderUploadService {
     if (item.status === "uploading" || item.status === "validating") {
       throw new ConflictException("Tệp này đang được upload.");
     }
+    if (file && uploadId) {
+      throw new BadRequestException("Chỉ gửi tệp hoặc mã upload, không gửi cả hai.");
+    }
+    if (!file && !uploadId) {
+      throw new BadRequestException("Vui lòng chọn File trong Folder.");
+    }
+    this.extendJob(job);
+
+    // Request-level problems (unknown, foreign, incomplete or busy upload) surface as HTTP errors; the item stays queued.
+    const lease = uploadId
+      ? await this.uploads.acquire(user, uploadId, { kinds: [item.fileKind === "archify" ? "archify" : "document"], afterSuccess: "release" })
+      : undefined;
+    if (uploadId) {
+      job.uploadIds.add(uploadId);
+    }
+    const source = lease?.file ?? file!;
 
     const expectedFileName = path.posix.basename(item.relativePath);
-    if (folderUploadFileKind(file.originalname) !== item.fileKind
-      || path.basename(file.originalname.trim().replaceAll("\\", "/")).toLocaleLowerCase("en-US")
+    if (folderUploadFileKind(source.originalname) !== item.fileKind
+      || path.basename(source.originalname.trim().replaceAll("\\", "/")).toLocaleLowerCase("en-US")
         !== expectedFileName.toLocaleLowerCase("en-US")
-      || file.size !== item.sizeBytes
-      || file.size > MAX_WIKI_UPLOAD_BYTES
-      || (item.fileKind === "document" && isMarkdownFile(expectedFileName) && file.size > MAX_MARKDOWN_DOCUMENT_BYTES)) {
+      || source.size !== item.sizeBytes
+      || source.size > MAX_WIKI_UPLOAD_BYTES
+      || (item.fileKind === "document" && isMarkdownFile(expectedFileName) && source.size > MAX_MARKDOWN_DOCUMENT_BYTES)) {
       item.status = "failed";
       item.error = "Tên hoặc kích thước tệp upload không khớp với manifest folder.";
+      // The mismatch is decided before the file is used, so a resumable upload is kept.
+      await lease?.fail(new BadRequestException(item.error));
       return this.getProgressForJob(job);
     }
 
     item.status = "uploading";
     item.error = undefined;
+    let stored = false;
     try {
       item.status = "validating";
       const categoryId = this.wikiService.ensureCategoryPath(user, job.targetCategoryId, item.categoryPath);
       if (item.fileKind === "archify") {
-        await this.wikiService.inspectFlow(file);
+        await this.wikiService.inspectFlow(source);
         const flow = await this.wikiService.createFlow(user, {
           title: folderFlowTitle(item.relativePath),
           categoryId,
-          file,
+          file: source,
           overwrite: job.overwrite,
         });
         item.flowId = flow.id;
@@ -168,15 +194,21 @@ export class FolderUploadService {
           categoryId: categoryId ?? undefined,
           title: folderDocumentTitle(item.relativePath),
           overwrite: job.overwrite,
-        }, file);
+        }, source);
         item.documentId = document.id;
       }
-      item.status = "stored";
-      item.uploadedBytes = item.sizeBytes;
+      stored = true;
     } catch (error) {
       item.status = "failed";
       item.error = safeItemError(error);
+      await lease?.fail(error);
     }
+    if (stored) {
+      item.status = "stored";
+      item.uploadedBytes = item.sizeBytes;
+      await lease?.succeed();
+    }
+    this.extendJob(job);
     return this.getProgressForJob(job);
   }
 
@@ -186,6 +218,13 @@ export class FolderUploadService {
       throw new NotFoundException("Không tìm thấy upload folder.");
     }
     return job;
+  }
+
+  /** The job lives as long as it keeps seeing activity, so a slow multi-file upload is not cut off mid-way. */
+  private extendJob(job: FolderUploadJob) {
+    if (!job.expired) {
+      job.expiresAt = new Date(Date.now() + FOLDER_UPLOAD_JOB_TTL_MS).toISOString();
+    }
   }
 
   private getProgressForJob(job: FolderUploadJob): FolderUploadProgress {
@@ -234,6 +273,9 @@ export class FolderUploadService {
             item.error = "Upload folder đã hết thời gian chờ.";
           }
         }
+        // Uploads that were never consumed would otherwise sit on disk until the daily sweep.
+        void this.uploads.releaseOwned(job.ownerId, job.uploadIds).catch(() => undefined);
+        job.uploadIds.clear();
       }
       if (expiry + FOLDER_UPLOAD_JOB_RETENTION_MS <= now) {
         this.jobs.delete(jobId);

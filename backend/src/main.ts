@@ -3,6 +3,7 @@ import "reflect-metadata";
 import { BadRequestException, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { ValidationError } from "class-validator";
+import type { Server } from "node:http";
 import type { NextFunction, Request, Response } from "express";
 
 import { AppModule } from "./app.module";
@@ -47,7 +48,16 @@ async function bootstrap() {
       .map((origin) => origin.trim())
       .filter(Boolean),
     credentials: true,
-    exposedHeaders: ["Accept-Ranges", "Content-Disposition", "Content-Length", "Content-Range", "Content-Type"],
+    exposedHeaders: [
+      "Accept-Ranges",
+      "Content-Disposition",
+      "Content-Length",
+      "Content-Range",
+      "Content-Type",
+      "Retry-After",
+      "Upload-Length",
+      "Upload-Offset",
+    ],
   });
   app.use((_request: Request, response: Response, next: NextFunction) => {
     response.removeHeader("X-Powered-By");
@@ -66,6 +76,11 @@ async function bootstrap() {
   await clearStagedUploads();
   const port = Number(process.env.WIKIEXPLORER_BACKEND_PORT ?? 4000);
   await app.listen(port);
+  // Resumable uploads reuse connections for many short requests. Keep-alive must outlast the reverse
+  // proxy idle timeout, and the headers timeout must stay above it, or the proxy sees spurious resets.
+  const server = app.getHttpServer() as Server;
+  server.keepAliveTimeout = 95_000;
+  server.headersTimeout = 100_000;
   fileLogger.logEvent("backend_started", { port }, "Bootstrap");
   await fileLogger.flush();
 }

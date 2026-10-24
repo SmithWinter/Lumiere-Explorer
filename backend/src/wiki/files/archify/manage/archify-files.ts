@@ -14,6 +14,7 @@ import { mkdir, rm, stat, unlink, rename, access } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import type { AuthUser, FlowRecord } from "../../../../common/types";
 import { categories, flows } from "../../../../database/schema";
+import { rejectInvalidUpload } from "../../../../common/invalid-upload-file.exception";
 import { moveFileExclusive, stagedUploadPath } from "../../../../common/staged-upload";
 import { MAX_WIKI_UPLOAD_BYTES } from "../../../uploads/upload-limits";
 import { ARCHIFY_FILE_EXTENSION, isSupportedArchifyUploadName, safeArchifyFileName } from "../flow-file-name";
@@ -154,7 +155,7 @@ export class ArchifyFiles {
 
     const releaseExpensiveOperation = this.expensiveOperationGate.enter();
     try {
-      const inspection = await this.zipService.inspect(uploadPath);
+      const inspection = await rejectInvalidUpload(() => this.zipService.inspect(uploadPath));
       const id = randomUUID();
       const storageKey = `${id}${ARCHIFY_FILE_EXTENSION}`;
       const filePath = this.storage.storagePath(storageKey);
@@ -167,7 +168,7 @@ export class ArchifyFiles {
         await moveFileExclusive(uploadPath, filePath);
         archiveWritten = true;
         const archiveSize = (await stat(filePath)).size;
-        const extraction = await this.extractFlowFiles(id, filePath, inspection);
+        const extraction = await rejectInvalidUpload(() => this.extractFlowFiles(id, filePath, inspection));
         const flow: FlowRecord = {
           id,
           title,
@@ -251,8 +252,10 @@ export class ArchifyFiles {
 
     const releaseExpensiveOperation = this.expensiveOperationGate.enter();
     try {
-      const inspection = await this.zipService.inspect(uploadPath);
-      const preview = await this.zipService.preview(uploadPath, inspection);
+      const { inspection, preview } = await rejectInvalidUpload(async () => {
+        const checked = await this.zipService.inspect(uploadPath);
+        return { inspection: checked, preview: await this.zipService.preview(uploadPath, checked) };
+      });
       return {
         originalFileName,
         sizeBytes: file.size,
@@ -263,6 +266,7 @@ export class ArchifyFiles {
         archifyTitle: preview.archify.title,
         schemaVersion: preview.archify.schemaVersion,
         previewHtml: preview.previewHtml,
+        previewTooLarge: preview.previewHtml === null,
       };
     } finally {
       releaseExpensiveOperation();
@@ -323,16 +327,16 @@ export class ArchifyFiles {
           throw new ConflictException("File Archify đã có archive .archify tạm thời. Vui lòng thử lại sau.");
         }
       }
-      const inspection = await this.zipService.inspect(uploadPath);
+      const inspection = await rejectInvalidUpload(() => this.zipService.inspect(uploadPath));
       previousVersion = await this.versionService.recordFlowVersion(user, row);
       await mkdir(storageDirectory, { recursive: true });
       await moveFileExclusive(uploadPath, stagedArchivePath);
       const archiveSize = (await stat(stagedArchivePath)).size;
-      const extraction = await this.extractFlowFilesToDirectory(
+      const extraction = await rejectInvalidUpload(() => this.extractFlowFilesToDirectory(
         stagedArchivePath,
         stagedExtractedDirectory,
         inspection,
-      );
+      ));
 
       await mkdir(revisionDirectory, { recursive: true });
       await rename(currentArchivePath, revisionArchivePath);

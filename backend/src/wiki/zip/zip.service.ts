@@ -22,6 +22,7 @@ import {
 } from "./zip-format";
 import {
   ARCHIFY_HTML_SNIFF_BYTES,
+  MAX_PREVIEW_HTML_BYTES,
   END_OF_CENTRAL_DIRECTORY_SEARCH_BYTES,
   ENTRY_READ_CHUNK_BYTES,
   EntrySizeMismatchError,
@@ -84,14 +85,17 @@ export class ZipService {
       if (!htmlEntry) {
         throw new BadRequestException("Không tìm thấy tệp HTML xem trước trong gói Archify.");
       }
-      const previewHtml = await this.streamEntry(archive, htmlEntry, { captureBytes: htmlEntry.uncompressedSize });
+      // A very large entry point would bloat the inspect response, so it is not sent for preview.
+      const previewHtml = htmlEntry.uncompressedSize <= MAX_PREVIEW_HTML_BYTES
+        ? (await this.streamEntry(archive, htmlEntry, { captureBytes: htmlEntry.uncompressedSize })).toString("utf8")
+        : null;
 
       return {
         fileNames: checked.fileNames,
         extractedBytes,
         entrypointFile: archify.htmlFile,
         archify,
-        previewHtml: previewHtml.toString("utf8"),
+        previewHtml,
       };
     });
   }

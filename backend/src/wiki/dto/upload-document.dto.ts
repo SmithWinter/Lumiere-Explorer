@@ -1,6 +1,8 @@
 import { Transform } from "class-transformer";
 import { IsBoolean, IsOptional, IsString, Length } from "class-validator";
 
+import { UploadIdField } from "../../uploads/upload-policy";
+
 export class UploadDocumentDto {
   @IsOptional()
   @IsString({ message: "Tên File phải là chuỗi hợp lệ." })
@@ -16,4 +18,7 @@ export class UploadDocumentDto {
   @Transform(({ value }) => value === true || value === "true")
   @IsBoolean({ message: "Tuỳ chọn ghi đè File không hợp lệ." })
   overwrite?: boolean;
+
+  @UploadIdField()
+  uploadId?: string;
 }

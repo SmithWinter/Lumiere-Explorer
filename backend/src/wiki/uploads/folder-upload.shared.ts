@@ -57,6 +57,8 @@ export type FolderUploadJob = {
   targetCategoryId: string | null;
   overwrite: boolean;
   items: FolderUploadJobItem[];
+  /** Resumable uploads handed to this job, released together when the job expires. */
+  uploadIds: Set<string>;
 };
 
 export function normalizeFolderRelativePath(value: string) {

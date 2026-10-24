@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -25,7 +24,10 @@ import type { AuthUser } from "../../common/types";
 import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../../common/staged-upload";
 import { CreateFlowDto } from "../dto/create-flow.dto";
 import { UpdateFlowDetailsDto } from "../dto/update-flow-details.dto";
+import { UploadReferenceDto } from "../dto/upload-reference.dto";
 import { sendFlowEntrypoint } from "../files/archify/html-head-injector";
+import { MultipartUploadAdmissionGuard, UploadAdmission } from "../../uploads/multipart-upload-admission.guard";
+import { UploadSessionsService } from "../../uploads/upload-sessions.service";
 import { MAX_WIKI_UPLOAD_BYTES } from "../uploads/upload-limits";
 import { WikiService } from "../wiki.service";
 
@@ -35,10 +37,12 @@ export class WikiArchifyController {
   constructor(
     private readonly wikiService: WikiService,
     private readonly logger: FileLoggerService,
+    private readonly uploads: UploadSessionsService,
   ) {}
 
   @Post("flows")
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
+  @UploadAdmission("archify")
   @UseInterceptors(FileInterceptor("file", {
     storage: stagedUploadStorage,
     limits: { fileSize: MAX_WIKI_UPLOAD_BYTES },
@@ -48,27 +52,37 @@ export class WikiArchifyController {
     @Body() body: CreateFlowDto,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
-    if (!file) {
-      throw new BadRequestException("Vui lòng chọn một tệp .archify.");
-    }
-    return { flow: await this.wikiService.createFlow(user, { ...body, file }) };
+    const { uploadId, ...details } = body;
+    return this.uploads.withUpload(
+      user,
+      { uploadId, file, kinds: ["archify"], afterSuccess: "release", missingFileMessage: "Vui lòng chọn một tệp .archify." },
+      async (source) => ({ flow: await this.wikiService.createFlow(user, { ...details, file: source }) }),
+    );
   }
 
   @Post("flows/inspect")
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
+  @UploadAdmission("archify")
   @UseInterceptors(FileInterceptor("file", {
     storage: stagedUploadStorage,
     limits: { fileSize: MAX_WIKI_UPLOAD_BYTES },
   }), StagedUploadCleanupInterceptor)
-  async inspectFlow(@UploadedFile() file: Express.Multer.File | undefined) {
-    if (!file) {
-      throw new BadRequestException("Vui lòng chọn một tệp .archify để kiểm tra.");
-    }
-    return { inspection: await this.wikiService.inspectFlow(file) };
+  async inspectFlow(
+    @CurrentUser() user: AuthUser,
+    @Body() body: UploadReferenceDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    // The upload stays available after inspection: the same file is then stored by the create route.
+    return this.uploads.withUpload(
+      user,
+      { uploadId: body.uploadId, file, kinds: ["archify"], afterSuccess: "keep", missingFileMessage: "Vui lòng chọn một tệp .archify để kiểm tra." },
+      async (source) => ({ inspection: await this.wikiService.inspectFlow(source) }),
+    );
   }
 
   @Put("flows/:id")
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
+  @UploadAdmission("archify")
   @UseInterceptors(FileInterceptor("file", {
     storage: stagedUploadStorage,
     limits: { fileSize: MAX_WIKI_UPLOAD_BYTES },
@@ -76,12 +90,14 @@ export class WikiArchifyController {
   async updateFlow(
     @CurrentUser() user: AuthUser,
     @Param("id") id: string,
+    @Body() body: UploadReferenceDto,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
-    if (!file) {
-      throw new BadRequestException("Vui lòng chọn File .archify mới cho File Archify.");
-    }
-    return { flow: await this.wikiService.updateFlow(user, id, { file }) };
+    return this.uploads.withUpload(
+      user,
+      { uploadId: body.uploadId, file, kinds: ["archify"], afterSuccess: "release", missingFileMessage: "Vui lòng chọn File .archify mới cho File Archify." },
+      async (source) => ({ flow: await this.wikiService.updateFlow(user, id, { file: source }) }),
+    );
   }
 
   @Patch("flows/:id")

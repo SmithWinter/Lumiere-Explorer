@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -23,11 +22,20 @@ import { formatWorkspaceBackupContentDisposition } from "../../database/backup/s
 import { ExportBackupDto } from "../dto/export-backup.dto";
 import { InspectBackupDto } from "../dto/inspect-backup.dto";
 import { RestoreBackupDto } from "../dto/restore-backup.dto";
+import { MultipartUploadAdmissionGuard, UploadAdmission } from "../../uploads/multipart-upload-admission.guard";
+import { UploadSessionsService } from "../../uploads/upload-sessions.service";
+import { asInvalidUpload } from "../../common/invalid-upload-file.exception";
+import { BackupContractException } from "../../database/backup/shared/backup-errors";
 import { WikiService } from "../wiki.service";
 import { BackupService, MAX_BACKUP_UPLOAD_BYTES } from "../../database/backup/backup.service";
 import { SearchIndexService } from "../search/search-index.service";
 import { AuditService } from "../../audit/audit.service";
 import { backupStorage } from "./backup-upload-storage";
+
+/** Password problems are fixable by the user, so only content the backup service cannot read counts as an invalid file. */
+function isBackupFileRejection(error: unknown) {
+  return error instanceof BackupContractException ? error.code === "BACKUP_PREVIEW_INVALID" : true;
+}
 
 @Controller("wiki")
 @UseGuards(AuthGuard)
@@ -37,6 +45,7 @@ export class WikiBackupController {
     private readonly backupService: BackupService,
     private readonly searchIndex: SearchIndexService,
     private readonly auditService: AuditService,
+    private readonly uploads: UploadSessionsService,
   ) {}
 
   @Post("database/export")
@@ -112,7 +121,8 @@ export class WikiBackupController {
   }
 
   @Post("database/inspect")
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
+  @UploadAdmission("backup")
   @UseInterceptors(FileInterceptor("file", {
     storage: backupStorage,
     limits: { fileSize: MAX_BACKUP_UPLOAD_BYTES },
@@ -122,13 +132,30 @@ export class WikiBackupController {
     @Body() body: InspectBackupDto,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
-    if (!file?.path) {
-      throw new BadRequestException("Vui lòng chọn tệp sao lưu .tar, .tar.gz hoặc .tar.gz.enc.");
-    }
     try {
-      return await this.backupService.inspectBackup(file.path, body?.password, user.id);
+      // A wrong or missing password keeps a resumable upload so the password can be retried; the preview owns its own copy of the data once inspection succeeds.
+      return await this.uploads.withUpload(
+        user,
+        {
+          uploadId: body?.uploadId,
+          file: file?.path ? file : undefined,
+          kinds: ["backup"],
+          afterSuccess: "release",
+          remember: false,
+          missingFileMessage: "Vui lòng chọn tệp sao lưu .tar, .tar.gz hoặc .tar.gz.enc.",
+        },
+        async (source) => {
+          try {
+            return await this.backupService.inspectBackup(source.path, body?.password, user.id);
+          } catch (error) {
+            throw isBackupFileRejection(error) ? asInvalidUpload(error) : error;
+          }
+        },
+      );
     } finally {
-      await rm(file.path, { force: true }).catch(() => undefined);
+      if (file?.path) {
+        await rm(file.path, { force: true }).catch(() => undefined);
+      }
     }
   }
 

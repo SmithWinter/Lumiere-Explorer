@@ -22,8 +22,8 @@ export class AuditQueryDto {
   action?: string;
 
   @IsOptional()
-  @IsIn(["category", "flow", "document", "user", "backup", "workspace", "version"])
-  entityKind?: "category" | "flow" | "document" | "user" | "backup" | "workspace" | "version";
+  @IsIn(["category", "flow", "document", "user", "backup", "workspace", "version", "upload"])
+  entityKind?: "category" | "flow" | "document" | "user" | "backup" | "workspace" | "version" | "upload";
 
   @IsOptional()
   @IsString()

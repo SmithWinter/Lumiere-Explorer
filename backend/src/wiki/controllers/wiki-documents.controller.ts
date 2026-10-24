@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -24,6 +23,8 @@ import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../../commo
 import { CreateMarkdownDocumentDto } from "../dto/create-markdown-document.dto";
 import { UploadDocumentDto } from "../dto/upload-document.dto";
 import { UpdateDocumentDto } from "../dto/update-document.dto";
+import { MultipartUploadAdmissionGuard, UploadAdmission } from "../../uploads/multipart-upload-admission.guard";
+import { UploadSessionsService } from "../../uploads/upload-sessions.service";
 import { MAX_WIKI_UPLOAD_BYTES } from "../uploads/upload-limits";
 import { WikiService } from "../wiki.service";
 
@@ -33,6 +34,7 @@ export class WikiDocumentsController {
   constructor(
     private readonly wikiService: WikiService,
     private readonly logger: FileLoggerService,
+    private readonly uploads: UploadSessionsService,
   ) {}
 
   @Post("documents/markdown")
@@ -42,7 +44,8 @@ export class WikiDocumentsController {
   }
 
   @Post("documents")
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
+  @UploadAdmission("document")
   @UseInterceptors(FileInterceptor("file", {
     storage: stagedUploadStorage,
     limits: { fileSize: MAX_WIKI_UPLOAD_BYTES },
@@ -52,10 +55,18 @@ export class WikiDocumentsController {
     @Body() body: UploadDocumentDto,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
-    if (!file) {
-      throw new BadRequestException("Vui lòng chọn tệp PDF, Markdown hoặc hình ảnh PNG/JPEG/GIF/WebP.");
-    }
-    return { document: await this.wikiService.uploadDocument(user, body, file) };
+    const { uploadId, ...details } = body;
+    return this.uploads.withUpload(
+      user,
+      {
+        uploadId,
+        file,
+        kinds: ["document"],
+        afterSuccess: "release",
+        missingFileMessage: "Vui lòng chọn tệp PDF, Markdown hoặc hình ảnh PNG/JPEG/GIF/WebP.",
+      },
+      async (source) => ({ document: await this.wikiService.uploadDocument(user, details, source) }),
+    );
   }
 
   @Patch("documents/:id")
