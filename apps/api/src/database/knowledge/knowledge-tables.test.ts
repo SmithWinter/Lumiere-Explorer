@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import Database from "better-sqlite3";
 import { DatabaseService } from "../database.service";
+import { MIGRATIONS } from "../migrations";
 
 test("knowledge tables and FTS capability are created idempotently", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lumiere-knowledge-schema-"));
@@ -29,7 +30,11 @@ test("knowledge tables and FTS capability are created idempotently", async () =>
 
     database.onModuleDestroy();
     database.onModuleInit();
-    assert.equal((database.db.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get() as { count: number }).count, 1);
+    assert.equal(
+      (database.db.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get() as { count: number }).count,
+      MIGRATIONS.length,
+      "restarting records no migration twice",
+    );
   } finally {
     database.onModuleDestroy();
     if (previousDataDirectory === undefined) {

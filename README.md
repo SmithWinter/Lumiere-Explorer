@@ -132,7 +132,8 @@ apps/api/src/
   auth/                      OTP login, sessions, OTP mail and rate limits; dto/, testing/
   audit/ health/ common/     audit log, liveness/readiness, shared guards, staged upload, stored-file and Content-Disposition helpers
   uploads/                   resumable /api/uploads sessions, admission, leases and cleanup
-  database/                  database.service.ts, database-migrations.ts, schema.ts, knowledge/ and integration/ tests
+  database/                  database.service.ts, database-migrations.ts (runner), schema.ts, knowledge/ and integration/ tests
+    migrations/              one numbered file per schema change; each runs once and is recorded in schema_migrations. Add a change as the next file and list it in index.ts
     backup/                  backup.service.ts, workspace backup validator and copier; tar/{read,write}, snapshot/, journal/, payload/, crypto/
   wiki/
     wiki.service.ts          facade that delegates to the domains below

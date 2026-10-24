@@ -110,7 +110,7 @@ test("removes legacy description columns without replacing workspace rows", asyn
     assert.equal((database.db.prepare("SELECT title FROM flows WHERE id = 'migration-flow'").get() as { title: string }).title, "Migration flow");
     assert.equal((database.db.prepare("SELECT title FROM documents WHERE id = 'migration-document'").get() as { title: string }).title, "Migration document");
     assert.equal((database.db.prepare("SELECT COUNT(*) AS count FROM wiki_search_fts").get() as { count: number }).count, 1);
-    assert.equal((database.db.prepare("SELECT 1 FROM schema_migrations WHERE version = 'description-fields-removed-v1'").get() as { 1: number } | undefined)?.[1], 1);
+    assert.equal((database.db.prepare("SELECT 1 FROM schema_migrations WHERE version = '009-remove-description-fields'").get() as { 1: number } | undefined)?.[1], 1);
   } finally {
     database.onModuleDestroy();
     if (previousDataDirectory === undefined) {
@@ -166,6 +166,8 @@ test("rebuilds a legacy document type check without replacing document rows", as
       DROP TABLE documents_before_image;
       CREATE INDEX idx_documents_category_id ON documents(category_id, updated_at DESC);
       CREATE INDEX idx_documents_trashed_at ON documents(trashed_at);
+      -- A database from before images never ran this migration.
+      DELETE FROM schema_migrations WHERE version = '010-document-image-type';
     `);
     legacyDatabase.close();
 
@@ -174,7 +176,7 @@ test("rebuilds a legacy document type check without replacing document rows", as
     const document = database.db.prepare("SELECT title, storage_key, document_type FROM documents WHERE id = 'legacy-pdf'").get() as { title: string; storage_key: string; document_type: string };
     assert.match(table.sql, /'image'/);
     assert.deepEqual(document, { title: "Legacy PDF", storage_key: "legacy-pdf.pdf", document_type: "pdf" });
-    assert.equal((database.db.prepare("SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 'document-image-type-v1'").get() as { count: number }).count, 1);
+    assert.equal((database.db.prepare("SELECT COUNT(*) AS count FROM schema_migrations WHERE version = '010-document-image-type'").get() as { count: number }).count, 1);
 
     database.onModuleDestroy();
     database.onModuleInit();
