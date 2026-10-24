@@ -1,17 +1,27 @@
 FROM node:22-bookworm-slim@sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d AS builder
 
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+
 WORKDIR /app
 
 RUN apt-get update \
   && apt-get install --no-install-recommends --yes python3 make g++ \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && corepack enable \
+  && corepack prepare pnpm@12.11.2 --activate
 
-COPY backend/package.json backend/package-lock.json ./
-RUN npm ci
+# Manifests first so the dependency layer is reused until a dependency changes.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
+RUN pnpm install --frozen-lockfile --filter api...
 
-COPY backend/ ./
-RUN npm run build \
-  && npm prune --omit=dev
+COPY apps/api apps/api
+RUN pnpm --filter api build \
+  && pnpm --filter api deploy --prod /out \
+  && rm -rf /out/dist && cp -r apps/api/dist /out/dist
 
 FROM node:22-bookworm-slim@sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d AS runner
 
@@ -21,9 +31,9 @@ ENV WIKIEXPLORER_DATA_DIR=/var/lib/lumiere-explorer
 
 WORKDIR /app
 
-COPY --from=builder --chown=node:node /app/package.json ./package.json
-COPY --from=builder --chown=node:node /app/node_modules ./node_modules
-COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /out/package.json ./package.json
+COPY --from=builder --chown=node:node /out/node_modules ./node_modules
+COPY --from=builder --chown=node:node /out/dist ./dist
 
 # The runtime only executes node; dropping the bundled package managers removes
 # their dependency trees (and the CVEs that come with them) from the image.

@@ -54,14 +54,14 @@ export default defineConfig({
   globalTeardown: "./e2e/global-teardown.ts",
   webServer: [
     {
-      command: "pnpm exec next dev --port 3100",
+      command: "pnpm --filter web exec next dev --port 3100",
       url: "http://127.0.0.1:3100/",
       timeout: 120_000,
       reuseExistingServer: false,
       env: testEnvironment,
     },
     {
-      command: "pnpm run backend:dev",
+      command: "pnpm run dev:backend",
       url: "http://127.0.0.1:4100/api/health",
       timeout: 120_000,
       reuseExistingServer: false,

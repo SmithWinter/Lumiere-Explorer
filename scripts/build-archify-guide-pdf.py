@@ -34,7 +34,7 @@ from reportlab.platypus import (
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SOURCE = ROOT / "docs" / "lumiere-explorer-guide.md"
-DEFAULT_OUTPUT = ROOT / "public" / "docs" / "lumiere-explorer-guide.pdf"
+DEFAULT_OUTPUT = ROOT / "apps" / "web" / "public" / "docs" / "lumiere-explorer-guide.pdf"
 COVER_ART_PATH = ROOT / "docs" / "assets" / "lumiere-explorer" / "00-guide-cover.png"
 BUNDLED_FONT_ROOT = Path("/Users/merlindumbledore/.cache/codex-runtimes/codex-primary-runtime/dependencies/native/libreoffice-headless/libreoffice/Contents/Resources/fonts/truetype")
 REGULAR_FONT_PATH = BUNDLED_FONT_ROOT / "DejaVuSans.ttf"

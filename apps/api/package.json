@@ -1,5 +1,5 @@
 {
-  "name": "lumiere-explorer-backend",
+  "name": "api",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -19,6 +19,8 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "drizzle-orm": "^0.45.4",
+    "express": "^5.2.1",
+    "multer": "^2.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -29,6 +31,6 @@
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.5",
-    "typescript": "6.0.2"
+    "typescript": "6.0.3"
   }
 }

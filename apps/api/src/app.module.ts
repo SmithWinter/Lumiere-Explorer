@@ -5,6 +5,7 @@ import path from "node:path";
 import { AuthModule } from "./auth/auth.module";
 import { AuditModule } from "./audit/audit.module";
 import { LoggingModule } from "./common/logging.module";
+import { repositoryRoot } from "./common/storage-path";
 import { HealthModule } from "./health/health.module";
 import { UploadsModule } from "./uploads/uploads.module";
 import { WikiModule } from "./wiki/wiki.module";
@@ -13,10 +14,7 @@ import { WikiModule } from "./wiki/wiki.module";
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: [
-        path.resolve(process.cwd(), ".env"),
-        path.resolve(process.cwd(), "..", ".env"),
-      ],
+      envFilePath: [path.resolve(repositoryRoot(), ".env")],
     }),
     LoggingModule,
     AuthModule,

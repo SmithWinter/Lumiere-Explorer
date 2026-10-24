@@ -61,8 +61,7 @@ plans/
 
 # Runtime data and uploaded flow archives
 storage/
-backend/dist/
-backend/node_modules/
+dist/
 .env
 .env.*
 !.env.example

@@ -53,7 +53,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "pnpm run build:frontend && pnpm exec next start --port 3200",
+      command: "pnpm run build:frontend && pnpm --filter web exec next start --port 3200",
       url: "http://127.0.0.1:3200/",
       timeout: 600_000,
       // Set VISUAL_REUSE_FRONTEND=1 while writing specs to skip the rebuild. Never for a baseline comparison.
@@ -61,7 +61,7 @@ export default defineConfig({
       env: { ...testEnvironment, NODE_ENV: "production" },
     },
     {
-      command: "pnpm run build:backend && pnpm run backend:start",
+      command: "pnpm run build:backend && pnpm run start:backend",
       url: "http://127.0.0.1:4200/api/health",
       timeout: 600_000,
       reuseExistingServer: false,

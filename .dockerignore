@@ -3,13 +3,12 @@
 .gitignore
 .claude
 .archify
-.next
-backend/dist
-backend/node_modules
+**/.next
+**/dist
 docs/*.md
 docs/**/*.md
 e2e
-node_modules
+**/node_modules
 plans
 storage
 test-results

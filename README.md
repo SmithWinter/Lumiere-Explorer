@@ -9,21 +9,20 @@ The knowledge loop is backed by an authenticated SQLite search index. Non-empty 
 ## Run locally
 
 ```bash
-npm install
-npm run install:all
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
-`npm run dev` starts both Next.js and NestJS with `NODE_ENV=development`. Open `http://localhost:3000`; the NestJS API runs on `http://localhost:4000/api`. The public landing page is `/`; `/explorer/` is the unified Explorer entry point and `/explorer/login/` remains the direct OTP entry point. The route shows a full-screen macOS lock-screen-style OTP form when signed out, with a live clock and full date above the account form, and opens the workspace when a session already exists. Enter a work email, receive the real one-time code by email, then enter the six-character alphanumeric OTP; the login animation stays subtle and lock-screen-like rather than opening a window. OTP delivery feedback uses a dark macOS-style toast; the OTP step has an icon-only back button and a separate resend button with a 60-second server-backed countdown. The legacy `/landing` path redirects to the public root, while `/admin/` remains a compatibility deep link into the explorer. After verification, the workspace presents the current `root → Folder → File` level as a responsive Finder-style icon grid; click a Folder to enter it, use the breadcrumb or Back/Forward buttons to navigate, and keep root-level content separate from child Folders. The breadcrumb keeps `Lumiere Explorer` as the root and exposes each ancestor Folder as a clickable path segment. Admins can right-click a Folder or File for contextual Create, Edit, Upload, Open, Download and Delete actions, or use the visible action menu for keyboard/touch access. Destructive actions require confirmation, and Folder cards receive a stronger accent highlight and glow on hover. Explorer always uses the dark theme; there is no light-theme toggle.
+`pnpm run dev` starts both Next.js and NestJS with `NODE_ENV=development`. Open `http://localhost:3000`; the NestJS API runs on `http://localhost:4000/api`. The public landing page is `/`; `/explorer/` is the unified Explorer entry point and `/explorer/login/` remains the direct OTP entry point. The route shows a full-screen macOS lock-screen-style OTP form when signed out, with a live clock and full date above the account form, and opens the workspace when a session already exists. Enter a work email, receive the real one-time code by email, then enter the six-character alphanumeric OTP; the login animation stays subtle and lock-screen-like rather than opening a window. OTP delivery feedback uses a dark macOS-style toast; the OTP step has an icon-only back button and a separate resend button with a 60-second server-backed countdown. The legacy `/landing` path redirects to the public root, while `/admin/` remains a compatibility deep link into the explorer. After verification, the workspace presents the current `root → Folder → File` level as a responsive Finder-style icon grid; click a Folder to enter it, use the breadcrumb or Back/Forward buttons to navigate, and keep root-level content separate from child Folders. The breadcrumb keeps `Lumiere Explorer` as the root and exposes each ancestor Folder as a clickable path segment. Admins can right-click a Folder or File for contextual Create, Edit, Upload, Open, Download and Delete actions, or use the visible action menu for keyboard/touch access. Destructive actions require confirmation, and Folder cards receive a stronger accent highlight and glow on hover. Explorer always uses the dark theme; there is no light-theme toggle.
 
 The NestJS backend is separated into `AuthModule`, `WikiModule` and `DatabaseModule`. Runtime reads and writes use Drizzle ORM over the existing `better-sqlite3` connection; the database service keeps direct SQLite access only for schema bootstrap, compatibility migrations and backup/restore operations. The frontend keeps API requests, error normalization, formatters, search derivation and toast notifications in shared `lib/` modules so page components own orchestration while reusable UI pieces stay isolated. Destructive and replacement actions use a shared animated confirmation modal with an explicit icon and busy state instead of native browser dialogs.
 
 ```bash
-npm run build
-npm run start
+pnpm run build
+pnpm run start
 ```
 
-`npm run build` builds both frontend and backend. `npm run start` starts both production servers with `NODE_ENV=production`. Use `npm run build:frontend`, `npm run build:backend`, `npm run start:frontend` or `npm run start:backend` when operating one service separately. This is a serverful deployment, not a static export: authentication, Folder metadata and File uploads require NestJS, SQLite and a persistent data directory.
+`pnpm run build` builds both frontend and backend. `pnpm run start` starts both production servers with `NODE_ENV=production`. Use `pnpm run build:frontend`, `pnpm run build:backend`, `pnpm run start:frontend` or `pnpm run start:backend` when operating one service separately. This is a serverful deployment, not a static export: authentication, Folder metadata and File uploads require NestJS, SQLite and a persistent data directory.
 
 ## Production Docker deployment
 
@@ -76,7 +75,7 @@ When no item is selected, Finder keeps the Copy and Cut commands visible but dis
 
 ## Public introduction, guide and browser checks
 
-The public introduction is available at `/`; `/explorer/` is the unified Explorer entry point and `/explorer/login/` remains the direct OTP entry point. A visit to `/`, `/explorer/` or `/explorer/login/` first shows the same automatic, full-screen Lumiere Explorer OS boot animation in place for about three seconds, using the current immersive Lumiere Explorer loader with staged local log lines such as `ssh operator@wiki.local`, `Connecting to remote workspace...` and `SYSTEM READY`. The animation itself uses no boot route, redirect or page handoff; it runs inside whichever route was opened. Those SSH and remote-session lines are visual presentation only: the browser does not initiate SSH, remote control or telemetry; the real Explorer workspace loads only after its boot animation completes. After the boot handoff, `/` shows a static/content-only macOS Setup Assistant inspired surface: one central onboarding window introduces the Wiki OS through the steps **Chào mừng**, **Finder**, **Trình đọc**, **Roadmap** and **Bắt đầu**, with real local document previews and a final action into `/explorer`. The Roadmap step shows the current workspace, the next direction for department/personnel permissions and the longer-term expansion toward more knowledge types. The onboarding is locked to one viewport without document scrolling, and its welcome, Finder, Reader and login previews are stored as [`public/setup-assistant-welcome.png`](public/setup-assistant-welcome.png), [`public/setup-assistant-folder.png`](public/setup-assistant-folder.png), [`public/setup-assistant-reader.png`](public/setup-assistant-reader.png) and [`public/setup-assistant-login.png`](public/setup-assistant-login.png). It does not enumerate Folders or Files, call authenticated workspace APIs, add analytics or collect leads. Its guide CTA points to [`/docs/lumiere-explorer-guide.pdf`](public/docs/lumiere-explorer-guide.pdf), generated from the Vietnamese source [`docs/lumiere-explorer-guide.md`](docs/lumiere-explorer-guide.md) with the local screenshots under [`docs/assets/lumiere-explorer/`](docs/assets/lumiere-explorer/); the PDF cover is the raster artwork at [`docs/assets/lumiere-explorer/00-guide-cover.png`](docs/assets/lumiere-explorer/00-guide-cover.png).
+The public introduction is available at `/`; `/explorer/` is the unified Explorer entry point and `/explorer/login/` remains the direct OTP entry point. A visit to `/`, `/explorer/` or `/explorer/login/` first shows the same automatic, full-screen Lumiere Explorer OS boot animation in place for about three seconds, using the current immersive Lumiere Explorer loader with staged local log lines such as `ssh operator@wiki.local`, `Connecting to remote workspace...` and `SYSTEM READY`. The animation itself uses no boot route, redirect or page handoff; it runs inside whichever route was opened. Those SSH and remote-session lines are visual presentation only: the browser does not initiate SSH, remote control or telemetry; the real Explorer workspace loads only after its boot animation completes. After the boot handoff, `/` shows a static/content-only macOS Setup Assistant inspired surface: one central onboarding window introduces the Wiki OS through the steps **Chào mừng**, **Finder**, **Trình đọc**, **Roadmap** and **Bắt đầu**, with real local document previews and a final action into `/explorer`. The Roadmap step shows the current workspace, the next direction for department/personnel permissions and the longer-term expansion toward more knowledge types. The onboarding is locked to one viewport without document scrolling, and its welcome, Finder, Reader and login previews are stored as [`public/setup-assistant-welcome.png`](apps/web/public/setup-assistant-welcome.png), [`public/setup-assistant-folder.png`](apps/web/public/setup-assistant-folder.png), [`public/setup-assistant-reader.png`](apps/web/public/setup-assistant-reader.png) and [`public/setup-assistant-login.png`](apps/web/public/setup-assistant-login.png). It does not enumerate Folders or Files, call authenticated workspace APIs, add analytics or collect leads. Its guide CTA points to [`/docs/lumiere-explorer-guide.pdf`](apps/web/public/docs/lumiere-explorer-guide.pdf), generated from the Vietnamese source [`docs/lumiere-explorer-guide.md`](docs/lumiere-explorer-guide.md) with the local screenshots under [`docs/assets/lumiere-explorer/`](docs/assets/lumiere-explorer/); the PDF cover is the raster artwork at [`docs/assets/lumiere-explorer/00-guide-cover.png`](docs/assets/lumiere-explorer/00-guide-cover.png).
 
 The disposable browser suite proves liveness/readiness, OTP login, the empty first-run workspace, Archify upload/preview/persist/open/search/download, Markdown/PDF document upload/read/download including the admin drag-and-drop entry point, name, Folder and content search, audit visibility, the admin/member boundary, resumable uploads that survive a simulated network drop, whole-workspace backup/restore confirmation behavior and the public landing route. It starts frontend/backend on ports `3100`/`4100`, provisions a temporary `WIKIEXPLORER_DATA_DIR`, and removes that directory in Playwright teardown.
 
@@ -84,36 +83,39 @@ The disposable browser suite proves liveness/readiness, OTP login, the empty fir
 pnpm run test:e2e
 ```
 
-Other checks: `pnpm run test:unit` runs the frontend unit tests (`lib/*.test.ts`), `pnpm --dir backend test` builds and runs the backend suite, and `pnpm run test:visual` builds the production frontend and compares 11 Explorer screens against local screenshots. The visual baseline lives in `test-results/visual-baseline/`, is not committed and does not run in CI: create it with `pnpm run test:visual:update` on a known-good checkout before refactoring styles or layout.
+Other checks: `pnpm run test:unit` runs the frontend unit tests (`apps/web/lib/*.test.ts`), `pnpm run test` (`pnpm --filter api test`) builds and runs the backend suite, and `pnpm run test:visual` builds the production frontend and compares 11 Explorer screens against local screenshots. The visual baseline lives in `test-results/visual-baseline/`, is not committed and does not run in CI: create it with `pnpm run test:visual:update` on a known-good checkout before refactoring styles or layout.
 
 ## Code layout
 
 Each backend domain keeps its logic in one service class with private helpers; pure helpers shared inside a domain live in one named module (for example `zip/zip-format.ts`). Stylesheets are grouped by the UI area they style.
 
-- `app/globals.css` holds only tokens and resets. Component styles live in `app/styles/<area>/`, and the `@import` order in `app/styles/index.css` is the cascade, so reorder it deliberately.
-- `components/` has one folder per large feature (`wiki-workspace/`, `wiki-mac-desktop/`, `wiki-admin/`, `wiki-profile-page/`, `document-reader/`, `flow-context-sidebar/`, `wiki-landing-page/`) with `hooks/`, `parts/` and `lib/` subfolders; small helpers of one feature share a single module (for example `lib/audit-helpers.ts`) instead of one file per function. The component that used to be one file stays at `components/<name>.tsx` or re-exports from the folder, so import paths are unchanged.
-- `backend/src/wiki/` is split by domain: `folders/`, `files/` (`documents/`, `archify/`), `trash/`, `paste/`, `uploads/`, `search/`, `versions/`, `zip/` and `controllers/`. `wiki.service.ts` is a thin facade over one class per domain.
-- `backend/src/database/backup/` holds the backup service plus `tar/`, `snapshot/`, `journal/`, `payload/` and `crypto/`.
+- The repository is a pnpm workspace with one `pnpm-lock.yaml`: `apps/web` (Next.js), `apps/api` (NestJS) and `packages/contracts` (empty placeholder for the shared API contract). `e2e/` and the Playwright configs stay at the root because they exercise both apps. The root `.env` and the default `./storage` data directory are resolved from the repository root, whichever directory a command runs from.
+- `apps/web/app/globals.css` holds only tokens and resets. Component styles live in `apps/web/app/styles/<area>/`, and the `@import` order in `apps/web/app/styles/index.css` is the cascade, so reorder it deliberately.
+- `apps/web/components/` has one folder per large feature (`wiki-workspace/`, `wiki-mac-desktop/`, `wiki-admin/`, `wiki-profile-page/`, `document-reader/`, `flow-context-sidebar/`, `wiki-landing-page/`) with `hooks/`, `parts/` and `lib/` subfolders; small helpers of one feature share a single module (for example `lib/audit-helpers.ts`) instead of one file per function. The component that used to be one file stays at `components/<name>.tsx` or re-exports from the folder, so import paths are unchanged.
+- `apps/api/src/wiki/` is split by domain: `folders/`, `files/` (`documents/`, `archify/`), `trash/`, `paste/`, `uploads/`, `search/`, `versions/`, `zip/` and `controllers/`. `wiki.service.ts` is a thin facade over one class per domain.
+- `apps/api/src/database/backup/` holds the backup service plus `tar/`, `snapshot/`, `journal/`, `payload/` and `crypto/`.
 - Folders and Files are the names used in new code; the HTTP API, schema and backup format still use `categories` and `flows`.
 
 ### Code map
 
 ```text
-app/                         Next.js routes (page.tsx per route) and global styles
-  globals.css                tokens and resets only
-  styles/<area>/*.css        component styles; styles/index.css fixes the cascade order
-components/
-  wiki-workspace.tsx         Explorer shell; wiki-workspace/ holds its hooks, confirmations, parts, flow-directory
-  wiki-mac-desktop/          desktop shell: state hooks, desktop-actions.ts, parts/, lib/
-  wiki-admin/                admin-command-center/, file-upload-command-modal/, trash-modal/,
-                             audit-log-modal/, backup-export-modal/ (each: hooks, parts, lib)
-  wiki-profile-page/         /profile page: hooks, parts, lib
-  document-reader/           PDF, Markdown and image reader: hooks, parts, lib
-  flow-context-sidebar/      Archify context tree: hook and tree branch part
-  wiki-landing-page/         public Setup Assistant: step data (lib/) and parts
-lib/                         API client, queries, store, validation, formatters, paste and search helpers (+ *.test.ts)
+apps/web/
+  app/                       Next.js routes (page.tsx per route) and global styles
+    globals.css              tokens and resets only
+    styles/<area>/*.css      component styles; styles/index.css fixes the cascade order
+  components/
+    wiki-workspace.tsx         Explorer shell; wiki-workspace/ holds its hooks, confirmations, parts, flow-directory
+    wiki-mac-desktop/          desktop shell: state hooks, desktop-actions.ts, parts/, lib/
+    wiki-admin/                admin-command-center/, file-upload-command-modal/, trash-modal/,
+                               audit-log-modal/, backup-export-modal/ (each: hooks, parts, lib)
+    wiki-profile-page/         /profile page: hooks, parts, lib
+    document-reader/           PDF, Markdown and image reader: hooks, parts, lib
+    flow-context-sidebar/      Archify context tree: hook and tree branch part
+    wiki-landing-page/         public Setup Assistant: step data (lib/) and parts
+  lib/                       API client, queries, store, validation, formatters, paste and search helpers (+ *.test.ts)
 e2e/                         Playwright specs (NN-*.spec.ts), fixtures/, support/, visual/ screen comparisons
-backend/src/
+packages/contracts/          placeholder workspace package for the shared API contract (no content yet)
+apps/api/src/
   auth/                      OTP login, sessions, OTP mail and rate limits; dto/, testing/
   audit/ health/ common/     audit log, liveness/readiness, shared guards, staged upload, stored-file and Content-Disposition helpers
   uploads/                   resumable /api/uploads sessions, admission, leases and cleanup
@@ -133,8 +135,8 @@ backend/src/
 
 Domain classes (`FolderDomain`, `ZipService`, ...) hold their methods directly; pure helpers shared inside a domain sit in one named module next to the class.
 
-The guide PDF can be rebuilt without a network dependency by running `scripts/build-archify-guide-pdf.py` with a Python environment that provides ReportLab and the local fonts. The generated artifact is intentionally tracked at `public/docs/lumiere-explorer-guide.pdf` so the public route has a stable URL.
+The guide PDF can be rebuilt without a network dependency by running `scripts/build-archify-guide-pdf.py` with a Python environment that provides ReportLab and the local fonts. The generated artifact is intentionally tracked at `apps/web/public/docs/lumiere-explorer-guide.pdf` so the public route has a stable URL.
 
 ## Brand assets
 
-The Lumiere Explorer logo and mark are generated image assets at [`public/lumiere-explorer-logo.png`](public/lumiere-explorer-logo.png) and [`public/lumiere-explorer-icon.png`](public/lumiere-explorer-icon.png). The compact mark is used as the favicon, app icon and Setup Assistant titlebar; the Lumiere Explorer wordmark lockup is used for wide brand surfaces, while the guide cover uses its own generated raster artwork.
+The Lumiere Explorer logo and mark are generated image assets at [`apps/web/public/lumiere-explorer-logo.png`](apps/web/public/lumiere-explorer-logo.png) and [`apps/web/public/lumiere-explorer-icon.png`](apps/web/public/lumiere-explorer-icon.png). The compact mark is used as the favicon, app icon and Setup Assistant titlebar; the Lumiere Explorer wordmark lockup is used for wide brand surfaces, while the guide cover uses its own generated raster artwork.

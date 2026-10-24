@@ -7,16 +7,16 @@ Tài liệu này mô tả cách Lumiere Explorer nhận, kiểm tra, lưu và tr
 
 Mã nguồn chính:
 
-- [`backend/src/uploads/`](../backend/src/uploads/): API `/api/uploads`, admission, lease và dọn dẹp.
-  - Giới hạn: [`upload-policy.ts`](../backend/src/uploads/upload-policy.ts).
-  - Phiên upload: [`upload-sessions.service.ts`](../backend/src/uploads/upload-sessions.service.ts).
-  - Admission: [`upload-admission.service.ts`](../backend/src/uploads/upload-admission.service.ts).
-  - Dọn dẹp: [`upload-cleanup.service.ts`](../backend/src/uploads/upload-cleanup.service.ts).
-- [`backend/src/common/staged-upload.ts`](../backend/src/common/staged-upload.ts): File tạm của route multipart cũ và hàm `moveFileExclusive`.
-- [`backend/src/common/stored-file-response.ts`](../backend/src/common/stored-file-response.ts) và [`content-disposition.ts`](../backend/src/common/content-disposition.ts): trả File bằng `res.sendFile`.
-- [`backend/src/wiki/zip/zip.service.ts`](../backend/src/wiki/zip/zip.service.ts): kiểm tra và giải nén Archify theo stream.
-- [`backend/src/wiki/files/archify/html-head-injector.ts`](../backend/src/wiki/files/archify/html-head-injector.ts): chèn điều khiển zoom vào HTML đang được stream.
-- [`lib/wiki-upload.ts`](../lib/wiki-upload.ts) và [`lib/wiki-operation-busy.ts`](../lib/wiki-operation-busy.ts): client upload resumable và cơ chế retry khi server bận.
+- [`apps/api/src/uploads/`](../apps/api/src/uploads/): API `/api/uploads`, admission, lease và dọn dẹp.
+  - Giới hạn: [`upload-policy.ts`](../apps/api/src/uploads/upload-policy.ts).
+  - Phiên upload: [`upload-sessions.service.ts`](../apps/api/src/uploads/upload-sessions.service.ts).
+  - Admission: [`upload-admission.service.ts`](../apps/api/src/uploads/upload-admission.service.ts).
+  - Dọn dẹp: [`upload-cleanup.service.ts`](../apps/api/src/uploads/upload-cleanup.service.ts).
+- [`apps/api/src/common/staged-upload.ts`](../apps/api/src/common/staged-upload.ts): File tạm của route multipart cũ và hàm `moveFileExclusive`.
+- [`apps/api/src/common/stored-file-response.ts`](../apps/api/src/common/stored-file-response.ts) và [`content-disposition.ts`](../apps/api/src/common/content-disposition.ts): trả File bằng `res.sendFile`.
+- [`apps/api/src/wiki/zip/zip.service.ts`](../apps/api/src/wiki/zip/zip.service.ts): kiểm tra và giải nén Archify theo stream.
+- [`apps/api/src/wiki/files/archify/html-head-injector.ts`](../apps/api/src/wiki/files/archify/html-head-injector.ts): chèn điều khiển zoom vào HTML đang được stream.
+- [`apps/web/lib/wiki-upload.ts`](../apps/web/lib/wiki-upload.ts) và [`apps/web/lib/wiki-operation-busy.ts`](../apps/web/lib/wiki-operation-busy.ts): client upload resumable và cơ chế retry khi server bận.
 
 ## 1. Tổng quan
 
@@ -92,7 +92,7 @@ Nhờ đó:
 
 ## 5. Client trong Explorer
 
-[`uploadResumable`](../lib/wiki-upload.ts) gửi từng chunk tuần tự bằng XHR, để có thông tin tiến độ:
+[`uploadResumable`](../apps/web/lib/wiki-upload.ts) gửi từng chunk tuần tự bằng XHR, để có thông tin tiến độ:
 
 - **Gặp lỗi mạng, 408, 429, 5xx hoặc 503:** chờ lần lượt 1, 3, 5, 10, 20, 30, 60 giây (ưu tiên giá trị `Retry-After` nếu có). Trước mỗi lần thử lại, client gọi `HEAD` để lấy offset thật.
 - **Không retry** với 507, 501 và 505.
@@ -227,7 +227,7 @@ Ngoài ra, mỗi lần backend khởi động, `main.ts` gọi `clearStagedUploa
 | Thao tác Archify hoặc backup đồng thời | 1 | `ExpensiveOperationGate` (409 `OPERATION_BUSY`) |
 | Phiên upload không hoạt động | 24 giờ | `UploadCleanupService` |
 | `keepAliveTimeout` / `headersTimeout` của server | 95 s / 100 s | `main.ts` (dài hơn thời gian giữ kết nối rảnh của Traefik) |
-| Timeout request thường / thao tác dài ở client | 15 s / 10 phút | `lib/wiki-api.ts` |
+| Timeout request thường / thao tác dài ở client | 15 s / 10 phút | `apps/web/lib/wiki-api.ts` |
 
 ## 11. Bộ nhớ và dung lượng đĩa
 

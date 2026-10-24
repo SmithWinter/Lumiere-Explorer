@@ -52,17 +52,14 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Install frontend dependencies
+      - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Install backend dependencies
-        run: npm ci --prefix backend
 
       - name: Typecheck
         run: pnpm run typecheck:all
 
       - name: Backend tests
-        run: pnpm --dir backend test
+        run: pnpm --filter api test
 
       - name: Frontend unit tests
         run: pnpm run test:unit

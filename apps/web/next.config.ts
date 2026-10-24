@@ -1,7 +1,19 @@
+import { createRequire } from "node:module";
+import path from "node:path";
 import type { NextConfig } from "next";
+
+// The monorepo keeps one .env at the repository root; Next only reads the app directory by default.
+const repositoryRoot = path.resolve(__dirname, "../..");
+const nextRequire = createRequire(require.resolve("next/package.json"));
+const { loadEnvConfig } = nextRequire("@next/env") as {
+  loadEnvConfig: (directory: string, dev?: boolean) => unknown;
+};
+loadEnvConfig(repositoryRoot, process.env.NODE_ENV === "development");
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  outputFileTracingRoot: repositoryRoot,
+  turbopack: { root: repositoryRoot },
   trailingSlash: true,
   env: {
     WIKIEXPLORER_NEXT_PUBLIC_API_URL: process.env.WIKIEXPLORER_NEXT_PUBLIC_API_URL ?? "/api",
