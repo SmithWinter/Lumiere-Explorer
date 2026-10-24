@@ -87,7 +87,7 @@ The disposable browser suite proves liveness/readiness, OTP login, the empty fir
 pnpm run test:e2e
 ```
 
-Other checks: `pnpm run test:unit` runs the frontend unit tests (`apps/web/lib/*.test.ts`), `pnpm run test` (`pnpm --filter api test`) builds and runs the backend suite, and `pnpm run test:visual` builds the production frontend and compares 11 Explorer screens against local screenshots. The visual baseline lives in `test-results/visual-baseline/`, is not committed and does not run in CI: create it with `pnpm run test:visual:update` on a known-good checkout before refactoring styles or layout.
+Other checks: `pnpm run test:unit` runs the frontend unit tests (`apps/web/lib/*.test.ts`, `node --test`) and then the component tests (`apps/web/components/**/*.test.tsx`, Vitest + Testing Library in jsdom; `pnpm --filter web test:components` runs only those). Component tests render real components over a stubbed `fetch` (`apps/web/test/mock-api.ts`) and cover the Trash, search, the context menu and the upload dialog in a few seconds. `pnpm run test` (`pnpm --filter api test`) builds and runs the backend suite, and `pnpm run test:visual` builds the production frontend and compares 11 Explorer screens against local screenshots. The visual baseline lives in `test-results/visual-baseline/`, is not committed and does not run in CI: create it with `pnpm run test:visual:update` on a known-good checkout before refactoring styles or layout.
 
 ## API contract
 

@@ -69,7 +69,7 @@ jobs:
       - name: Backend tests
         run: pnpm --filter api test
 
-      - name: Frontend unit tests
+      - name: Frontend unit and component tests
         run: pnpm run test:unit
 
       - name: Production build
