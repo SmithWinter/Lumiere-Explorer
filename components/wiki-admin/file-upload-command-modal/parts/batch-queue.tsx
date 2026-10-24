@@ -11,7 +11,7 @@ import {
 import { formatBytes } from "@/lib/wiki-formatters";
 import type { UploadState } from "../hooks/use-upload-state";
 import type { UploadHandlers } from "../types";
-import { itemStatusLabel } from "../lib/item-status-label";
+import { itemStatusLabel } from "../lib/upload-helpers";
 
 type BatchQueueProps = {
   upload: UploadState;

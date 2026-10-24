@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import type { WikiSelectionItem } from "@/lib/wiki-types";
-import { isEditableTarget } from "../lib/is-editable-target";
+import { isEditableTarget } from "../lib/directory-helpers";
 
 type UseDirectoryShortcutsOptions = {
   isAdmin: boolean;

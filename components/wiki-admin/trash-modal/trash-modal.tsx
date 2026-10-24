@@ -7,7 +7,7 @@ import { AdminCommandModal } from "@/components/wiki-admin/admin-command-modal";
 import { WikiConfirmModal, type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
 import { WikiAdminContextMenu } from "@/components/wiki-workspace/admin-context-menu";
 import { useTrashView } from "./hooks/use-trash-view";
-import { buildTrashContextMenuItems } from "./lib/build-trash-context-menu-items";
+import { buildTrashContextMenuItems } from "./lib/trash-helpers";
 import { TrashGrid } from "./parts/trash-grid";
 import { TrashToolbar } from "./parts/trash-toolbar";
 import type { TrashModalProps } from "./types";

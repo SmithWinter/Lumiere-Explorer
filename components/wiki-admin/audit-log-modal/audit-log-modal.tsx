@@ -3,12 +3,18 @@
 import { ClipboardText, Funnel, SpinnerGap, WarningCircle } from "@phosphor-icons/react";
 
 import { AdminCommandModal } from "@/components/wiki-admin/admin-command-modal";
-import type { WikiAuditEntityKind } from "@/lib/wiki-types";
-import { AUDIT_PAGE_SIZE, auditActionOptions, auditEntityKindOptions } from "./constants";
+import type { WikiAuditEntityKind, WikiAuditItem } from "@/lib/wiki-types";
+import {
+  AUDIT_PAGE_SIZE,
+  auditActionOptions,
+  auditEntityKindOptions,
+  actionLabel,
+  metadataLabel,
+} from "./lib/audit-helpers";
 import { useAuditStream } from "./hooks/use-audit-stream";
 import { AuditFilterSelect } from "./parts/audit-filter-select";
-import { AuditLine } from "./parts/audit-line";
 import type { AuditLogModalProps } from "./types";
+import { formatDate } from "@/lib/wiki-formatters";
 
 export function AuditLogModal({ entityKind, entityId, label, onClose, page = false }: AuditLogModalProps) {
   const {
@@ -90,5 +96,17 @@ export function AuditLogModal({ entityKind, entityId, label, onClose, page = fal
         </div>
       </div>
     </AdminCommandModal>
+  );
+}
+
+function AuditLine({ item }: { item: WikiAuditItem }) {
+  return (
+    <article className="wiki-audit-terminal-line" key={item.id}>
+      <span className="wiki-audit-terminal-prompt" aria-hidden="true">›</span>
+      <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
+      <span className="wiki-audit-terminal-actor">{item.actor.email}</span>
+      <strong>{actionLabel(item.action, item.metadata)}</strong>
+      {metadataLabel(item.metadata) ? <span className="wiki-audit-terminal-meta">{metadataLabel(item.metadata)}</span> : null}
+    </article>
   );
 }

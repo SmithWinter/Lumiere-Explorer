@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
+import { UploadSimple } from "@phosphor-icons/react";
 
 import { normalizeWikiSearchQuery } from "@/lib/wiki-search";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 import { WikiAdminContextMenu } from "@/components/wiki-workspace/admin-context-menu";
-import { buildContextMenuItems } from "./context-menu/build-context-menu-items";
+import { buildContextMenuItems } from "./lib/context-menu-items";
 import { useDirectoryContextMenu } from "./hooks/use-directory-context-menu";
 import { useDirectoryIndex } from "./hooks/use-directory-index";
 import { useDirectorySelection } from "./hooks/use-directory-selection";
@@ -15,8 +16,9 @@ import { useFileDrop } from "./hooks/use-file-drop";
 import { useNavigationHistory } from "./hooks/use-navigation-history";
 import { DirectoryItems } from "./parts/directory-items";
 import { DirectoryToolbar } from "./parts/directory-toolbar";
-import { DropOverlay } from "./parts/drop-overlay";
 import type { DirectoryRowHandlers, WikiFlowDirectoryProps } from "./types";
+import { LUMIERE_ROOT_CATEGORY_LABEL } from "@/lib/wiki-formatters";
+import type { WikiCategory } from "@/lib/wiki-types";
 
 export function WikiFlowDirectory({
   categories,
@@ -183,5 +185,21 @@ export function WikiFlowDirectory({
         />
       ) : null}
     </section>
+  );
+}
+
+type DropOverlayProps = {
+  isFolderScanning: boolean;
+  currentCategory: WikiCategory | null;
+};
+
+function DropOverlay({ isFolderScanning, currentCategory }: DropOverlayProps) {
+  return (
+      <div className={`wiki-directory-drop-overlay${isFolderScanning ? " is-scanning" : ""}`} role="status" aria-live="polite">
+        <UploadSimple size={32} weight="duotone" aria-hidden="true" />
+        <strong>{isFolderScanning ? "Đang đọc thư mục..." : "Thả tệp hoặc thư mục để thêm vào Explorer"}</strong>
+        <span>Tệp .archify, PDF, Markdown hoặc hình ảnh PNG/JPEG/GIF/WebP · Lưu vào {currentCategory?.label ?? LUMIERE_ROOT_CATEGORY_LABEL}</span>
+        {isFolderScanning ? <div className="wiki-upload-indeterminate-bar" aria-hidden="true"><span /></div> : null}
+      </div>
   );
 }

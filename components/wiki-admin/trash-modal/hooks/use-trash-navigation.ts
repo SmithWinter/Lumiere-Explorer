@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
-import { buildTrashPath } from "../lib/build-trash-path";
+import { buildTrashPath } from "../lib/trash-helpers";
 import type { TrashContextMenuState, TrashNavigationState, TrashTreeNode } from "../types";
 
 type UseTrashNavigationOptions = {

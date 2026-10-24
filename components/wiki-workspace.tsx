@@ -14,11 +14,9 @@ import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 import { AdminCommandCenter, type WikiAdminCommandRequest } from "@/components/wiki-admin/admin-command-center";
 import { DocumentReader } from "@/components/document-reader";
 import { AuthCard } from "@/components/wiki-workspace/auth-card";
-import { useLogout } from "@/components/wiki-workspace/hooks/use-logout";
-import { WorkspaceErrorScreen, WorkspaceLoadingScreen } from "@/components/wiki-workspace/parts/workspace-status-screens";
+import { useLogout, useReturnToLogin } from "@/components/wiki-workspace/hooks/use-session-end";
 import { useAdminCommands } from "@/components/wiki-workspace/hooks/use-admin-commands";
 import { useDirectorySummary } from "@/components/wiki-workspace/hooks/use-directory-summary";
-import { useReturnToLogin } from "@/components/wiki-workspace/hooks/use-return-to-login";
 import { useSelectionPrune } from "@/components/wiki-workspace/hooks/use-selection-prune";
 import { useSessionBootstrap, type AuthStatus } from "@/components/wiki-workspace/hooks/use-session-bootstrap";
 import { useUploadDrop } from "@/components/wiki-workspace/hooks/use-upload-drop";
@@ -35,6 +33,7 @@ import { useWorkspaceSearch } from "@/components/wiki-workspace/hooks/use-worksp
 import { WikiFlowDirectory } from "@/components/wiki-workspace/flow-directory";
 import { UploadedFlowReader } from "@/components/uploaded-flow-reader";
 import { WikiConfirmModal, type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
+import { WikiBrandLoader } from "@/components/wiki-brand-loader";
 
 type WikiWorkspaceProps = {
   mode?: "explorer" | "login" | "profile";
@@ -296,5 +295,18 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
     <main className="wiki-root-page">
       {renderContent()}
     </main>
+  );
+}
+
+function WorkspaceLoadingScreen({ label }: { label: string }) {
+  return <div className="wiki-loading-screen"><WikiBrandLoader label={label} /></div>;
+}
+
+function WorkspaceErrorScreen({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="wiki-loading-screen">
+      <p>Không thể tải dữ liệu Lumiere Explorer.</p>
+      <button className="wiki-primary-button" type="button" onClick={onRetry}>Thử lại</button>
+    </div>
   );
 }

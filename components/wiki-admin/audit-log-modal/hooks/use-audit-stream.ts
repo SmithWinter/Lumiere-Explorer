@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import type { WikiAuditEntityKind, WikiAuditItem } from "@/lib/wiki-types";
-import { AUDIT_POLL_INTERVAL_MS } from "../constants";
-import { auditQueryParams } from "../lib/audit-query-params";
-import { mergeAuditItems } from "../lib/merge-audit-items";
-import { scrollTerminalToLatest } from "../lib/scroll-terminal-to-latest";
-import { sortAuditItems } from "../lib/sort-audit-items";
+import {
+  AUDIT_POLL_INTERVAL_MS,
+  auditQueryParams,
+  mergeAuditItems,
+  scrollTerminalToLatest,
+  sortAuditItems,
+} from "../lib/audit-helpers";
 import type { AuditPageResponse } from "../types";
 
 /** The audit log as a live stream: first page, 15 s polling, and paging backwards on demand. */

@@ -2,8 +2,7 @@ import { CheckCircle } from "@phosphor-icons/react";
 
 import type { WikiApiData } from "@/lib/wiki-types";
 import type { BackupExportForm } from "../hooks/use-backup-export-form";
-import { backupContentIcon } from "../lib/backup-content-icon";
-import { BACKUP_CONTENT_PAGE_SIZE } from "../constants";
+import { backupContentIcon, BACKUP_CONTENT_PAGE_SIZE } from "../lib/backup-content";
 
 type BackupContentsStepProps = {
   form: BackupExportForm;

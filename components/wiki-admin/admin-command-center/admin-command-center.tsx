@@ -1,12 +1,11 @@
 "use client";
 
-import { WikiConfirmModal, type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 
+import { WikiConfirmModal, type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
 import { useAdminActions } from "./hooks/use-admin-actions";
-import { useFocusReturn } from "./hooks/use-focus-return";
 import { AdminCommandView } from "./parts/admin-command-view";
-import type { AdminCommandCenterProps } from "./types";
+import type { AdminCommandCenterProps, WikiAdminCommandRequest } from "./types";
 
 export function AdminCommandCenter({
   data,
@@ -63,4 +62,24 @@ export function AdminCommandCenter({
       admin={admin}
     />
   );
+}
+
+/** Returns keyboard focus to the element that opened a modal command once it closes. */
+function useFocusReturn(command: WikiAdminCommandRequest | null, page: boolean) {
+  const focusReturnRef = useRef<HTMLElement | null>(null);
+  const commandKey = command ? JSON.stringify(command) : "closed";
+
+  useEffect(() => {
+    if (!command || page) {
+      return undefined;
+    }
+
+    focusReturnRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      const target = focusReturnRef.current;
+      if (target?.isConnected) {
+        window.setTimeout(() => target.focus(), 0);
+      }
+    };
+  }, [commandKey, page]);
 }

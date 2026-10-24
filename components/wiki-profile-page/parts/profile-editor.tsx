@@ -1,9 +1,8 @@
 import { Camera, CheckCircle, LockKey, SpinnerGap, UserCircle } from "@phosphor-icons/react";
 
 import type { WikiUser } from "@/lib/wiki-types";
-import { PROFILE_AVATAR_ACCEPT } from "../constants";
+import { PROFILE_AVATAR_ACCEPT, avatarLabel } from "../lib/profile-helpers";
 import type { useProfileForm } from "../hooks/use-profile-form";
-import { avatarLabel } from "../lib/avatar-label";
 
 type ProfileEditorProps = {
   session: WikiUser;

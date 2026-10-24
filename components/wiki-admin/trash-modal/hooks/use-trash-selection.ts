@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { trashRowKey } from "../lib/trash-row-key";
+import { trashRowKey } from "../lib/trash-helpers";
 import type { TrashRow, TrashTreeNode } from "../types";
 
 /** The search box and the checkboxes of the Trash view. */

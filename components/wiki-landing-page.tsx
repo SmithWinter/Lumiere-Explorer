@@ -8,7 +8,6 @@ import { onboardingSteps } from "./wiki-landing-page/lib/onboarding-steps";
 import { OnboardingCopy } from "./wiki-landing-page/parts/onboarding-copy";
 import { OnboardingPreview } from "./wiki-landing-page/parts/onboarding-preview";
 import { OnboardingStepList } from "./wiki-landing-page/parts/onboarding-step-list";
-import { WindowTitlebar } from "./wiki-landing-page/parts/window-titlebar";
 
 export function WikiLandingPage() {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -71,5 +70,21 @@ export function WikiLandingPage() {
       </section>
 
     </main>
+  );
+}
+
+function WindowTitlebar() {
+  return (
+    <div className="wiki-landing-onboarding-titlebar">
+      <span className="wiki-landing-onboarding-close" aria-hidden="true" />
+      <div className="wiki-landing-onboarding-window-title">
+        <Image src="/lumiere-explorer-icon.png" alt="" width={22} height={22} />
+        <strong>Lumiere Explorer</strong>
+        <span>Setup Assistant</span>
+      </div>
+      <span className="wiki-landing-onboarding-window-menu" aria-hidden="true">
+        •••
+      </span>
+    </div>
   );
 }

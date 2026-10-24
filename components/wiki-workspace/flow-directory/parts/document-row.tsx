@@ -1,7 +1,7 @@
 import { FileImage, FilePdf, FileText } from "@phosphor-icons/react";
 
 import type { WikiDocument } from "@/lib/wiki-types";
-import { selectionKey } from "../lib/selection-key";
+import { selectionKey } from "../lib/directory-helpers";
 import type { DirectoryRowHandlers, DirectorySearchMeta } from "../types";
 import { SearchSnippet } from "./search-snippet";
 

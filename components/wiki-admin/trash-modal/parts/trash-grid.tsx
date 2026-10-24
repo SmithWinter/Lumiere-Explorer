@@ -1,6 +1,6 @@
 import { FolderOpen } from "@phosphor-icons/react";
 import type { TrashView } from "../hooks/use-trash-view";
-import { trashRowKey } from "../lib/trash-row-key";
+import { trashRowKey } from "../lib/trash-helpers";
 import { TrashCard } from "./trash-card";
 
 type TrashGridProps = {

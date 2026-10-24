@@ -1,8 +1,7 @@
 import { BookOpenText, List } from "@phosphor-icons/react";
 import { useMemo, type ElementType } from "react";
 
-import { inlineMarkdown } from "../lib/inline-markdown";
-import { prepareMarkdownDocument } from "../lib/prepare-markdown-document";
+import { inlineMarkdown, prepareMarkdownDocument } from "../lib/markdown";
 import { MarkdownCodeBlock } from "./markdown-code-block";
 
 export function MarkdownDocumentPreview({ content }: { content: string }) {

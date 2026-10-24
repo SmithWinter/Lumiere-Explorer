@@ -1,7 +1,7 @@
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import type { WikiSelectionItem } from "@/lib/wiki-types";
-import { selectionKey } from "../lib/selection-key";
+import { selectionKey } from "../lib/directory-helpers";
 import type { DirectoryContextMenuState, DirectoryContextTarget } from "../types";
 
 type UseDirectoryContextMenuOptions = {

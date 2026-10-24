@@ -1,7 +1,7 @@
 import { Blueprint } from "@phosphor-icons/react";
 
 import type { UploadedFlow } from "@/lib/wiki-types";
-import { selectionKey } from "../lib/selection-key";
+import { selectionKey } from "../lib/directory-helpers";
 import type { DirectoryRowHandlers, DirectorySearchMeta } from "../types";
 import { SearchSnippet } from "./search-snippet";
 

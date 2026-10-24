@@ -7,6 +7,8 @@ import type { WikiReaderTarget, WikiUser } from "@/lib/wiki-types";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 import type { WikiAdminCommandRequest } from "@/components/wiki-admin/admin-command-center";
 import type { WikiConfirmRequest } from "@/components/wiki-confirm-modal";
+import { apiRequest } from "@/lib/wiki-api";
+import { wikiErrorMessage } from "@/lib/wiki-errors";
 
 type UseReturnToLoginOptions = {
   setSession: Dispatch<SetStateAction<WikiUser | null>>;
@@ -46,4 +48,26 @@ export function useReturnToLogin({
       showWikiToast(message, tone);
     }
   }, [queryClient, resetOtp, resetWorkspaceState]);
+}
+
+type UseLogoutOptions = {
+  returnToLogin: () => void;
+  setEmail: (email: string) => void;
+};
+
+/** Ends the server session, then clears the signed-in state and the remembered email. */
+export function useLogout({ returnToLogin, setEmail }: UseLogoutOptions) {
+  const handleLogout = async () => {
+    dismissWikiToasts();
+    try {
+      await apiRequest<{ ok: true }>("/auth/logout", { method: "POST" });
+      returnToLogin();
+      setEmail("");
+      showWikiToast("Bạn đã đăng xuất khỏi Lumiere Explorer.", "success");
+    } catch (error) {
+      showWikiToast(wikiErrorMessage(error, "Không thể đăng xuất khỏi Lumiere Explorer."));
+    }
+  };
+
+  return handleLogout;
 }

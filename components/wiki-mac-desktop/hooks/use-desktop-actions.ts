@@ -1,20 +1,22 @@
-import { pulseWindowFocus } from "../actions/pulse-window-focus";
-import { focusWindow } from "../actions/focus-window";
-import { windowZIndex } from "../actions/window-z-index";
-import { visibleWindowAfter } from "../actions/visible-window-after";
-import { closeWindow } from "../actions/close-window";
-import { closeReader } from "../actions/close-reader";
-import { openTotp } from "../actions/open-totp";
-import { closeTotp } from "../actions/close-totp";
-import { openWindow } from "../actions/open-window";
-import { minimizeWindow } from "../actions/minimize-window";
-import { toggleMaximizeWindow } from "../actions/toggle-maximize-window";
-import { openSettings } from "../actions/open-settings";
-import { openFinder } from "../actions/open-finder";
-import { focusReader } from "../actions/focus-reader";
-import { handleWindowAnimationEnd } from "../actions/handle-window-animation-end";
-import { handleReaderAnimationEnd } from "../actions/handle-reader-animation-end";
-import { handleTotpAnimationEnd } from "../actions/handle-totp-animation-end";
+import {
+  pulseWindowFocus,
+  focusWindow,
+  windowZIndex,
+  visibleWindowAfter,
+  closeWindow,
+  closeReader,
+  openTotp,
+  closeTotp,
+  openWindow,
+  minimizeWindow,
+  toggleMaximizeWindow,
+  openSettings,
+  openFinder,
+  focusReader,
+  handleWindowAnimationEnd,
+  handleReaderAnimationEnd,
+  handleTotpAnimationEnd,
+} from "../desktop-actions";
 import type { MacDesktopPrimaryWindow, MacDesktopWindow } from "../types";
 import type { AnimationEvent as ReactAnimationEvent } from "react";
 import type { DesktopState } from "./use-desktop-state";

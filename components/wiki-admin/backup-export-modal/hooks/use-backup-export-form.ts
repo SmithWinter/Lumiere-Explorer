@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { BACKUP_PASSWORD_MIN_LENGTH } from "@/lib/wiki-validation";
 import type { WikiApiData } from "@/lib/wiki-types";
-import { BACKUP_CONTENT_PAGE_SIZE } from "../constants";
-import { buildBackupContentRows } from "../lib/build-backup-content-rows";
-import { removeBackupExtension } from "../lib/remove-backup-extension";
+import { BACKUP_CONTENT_PAGE_SIZE, buildBackupContentRows, removeBackupExtension } from "../lib/backup-content";
 
 type UseBackupExportFormOptions = {
   data: WikiApiData;

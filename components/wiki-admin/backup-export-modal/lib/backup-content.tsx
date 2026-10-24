@@ -1,7 +1,10 @@
+import { Blueprint, FilePdf, FileText, FolderOpen } from "@phosphor-icons/react";
+
 import { formatBytes } from "@/lib/wiki-formatters";
 import type { WikiApiData, WikiCategory } from "@/lib/wiki-types";
 import type { BackupContentRow } from "../types";
-import { categoryChildren } from "./category-children";
+
+export const BACKUP_CONTENT_PAGE_SIZE = 60;
 
 export function buildBackupContentRows(data: WikiApiData): BackupContentRow[] {
   const rows: BackupContentRow[] = [{
@@ -86,4 +89,33 @@ export function buildBackupContentRows(data: WikiApiData): BackupContentRow[] {
   }
 
   return rows;
+}
+
+function categoryChildren(categories: WikiCategory[]) {
+  const byParent = new Map<string | null, WikiCategory[]>();
+  for (const category of categories) {
+    const parentId = category.parentId && categories.some((item) => item.id === category.parentId)
+      ? category.parentId
+      : null;
+    const siblings = byParent.get(parentId) ?? [];
+    siblings.push(category);
+    byParent.set(parentId, siblings);
+  }
+  return byParent;
+}
+
+export function backupContentIcon(row: BackupContentRow) {
+  if (row.kind === "workspace" || row.kind === "category") {
+    return <FolderOpen size={20} weight="duotone" aria-hidden="true" />;
+  }
+  if (row.kind === "flow") {
+    return <Blueprint size={20} weight="duotone" aria-hidden="true" />;
+  }
+  return row.detail.startsWith("PDF")
+    ? <FilePdf size={20} weight="duotone" aria-hidden="true" />
+    : <FileText size={20} weight="duotone" aria-hidden="true" />;
+}
+
+export function removeBackupExtension(value: string) {
+  return value.trim().replace(/\.(?:tar\.gz\.enc|tar\.gz|tgz|tar|gz)$/i, "");
 }

@@ -91,7 +91,7 @@ Other checks: `pnpm run test:unit` runs the frontend unit tests (`lib/*.test.ts`
 Each backend domain keeps its logic in one service class with private helpers; pure helpers shared inside a domain live in one named module (for example `zip/zip-format.ts`). Stylesheets are grouped by the UI area they style.
 
 - `app/globals.css` holds only tokens and resets. Component styles live in `app/styles/<area>/`, and the `@import` order in `app/styles/index.css` is the cascade, so reorder it deliberately.
-- `components/` has one folder per large feature (`wiki-workspace/`, `wiki-mac-desktop/`, `wiki-admin/`, `wiki-profile-page/`, `document-reader/`, `flow-context-sidebar/`, `wiki-landing-page/`) with `hooks/`, `parts/` and `lib/` subfolders. The component that used to be one file stays at `components/<name>.tsx` or re-exports from the folder, so import paths are unchanged.
+- `components/` has one folder per large feature (`wiki-workspace/`, `wiki-mac-desktop/`, `wiki-admin/`, `wiki-profile-page/`, `document-reader/`, `flow-context-sidebar/`, `wiki-landing-page/`) with `hooks/`, `parts/` and `lib/` subfolders; small helpers of one feature share a single module (for example `lib/audit-helpers.ts`) instead of one file per function. The component that used to be one file stays at `components/<name>.tsx` or re-exports from the folder, so import paths are unchanged.
 - `backend/src/wiki/` is split by domain: `folders/`, `files/` (`documents/`, `archify/`), `trash/`, `paste/`, `uploads/`, `search/`, `versions/`, `zip/` and `controllers/`. `wiki.service.ts` is a thin facade over one class per domain.
 - `backend/src/database/backup/` holds the backup service plus `tar/`, `snapshot/`, `journal/`, `payload/` and `crypto/`.
 - Folders and Files are the names used in new code; the HTTP API, schema and backup format still use `categories` and `flows`.
@@ -104,7 +104,7 @@ app/                         Next.js routes (page.tsx per route) and global styl
   styles/<area>/*.css        component styles; styles/index.css fixes the cascade order
 components/
   wiki-workspace.tsx         Explorer shell; wiki-workspace/ holds its hooks, confirmations, parts, flow-directory
-  wiki-mac-desktop/          desktop shell: state hooks, window actions/, parts/, lib/
+  wiki-mac-desktop/          desktop shell: state hooks, desktop-actions.ts, parts/, lib/
   wiki-admin/                admin-command-center/, file-upload-command-modal/, trash-modal/,
                              audit-log-modal/, backup-export-modal/ (each: hooks, parts, lib)
   wiki-profile-page/         /profile page: hooks, parts, lib

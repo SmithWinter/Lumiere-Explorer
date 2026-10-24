@@ -1,8 +1,7 @@
 import { SpinnerGap } from "@phosphor-icons/react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
-import { countTrashFiles } from "../lib/count-trash-files";
-import { renderTrashIcon } from "../lib/render-trash-icon";
+import { countTrashFiles, renderTrashIcon } from "../lib/trash-helpers";
 import type { TrashRow, TrashTreeNode } from "../types";
 
 type TrashCardProps = {

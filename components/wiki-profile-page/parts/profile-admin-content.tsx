@@ -2,7 +2,7 @@ import { ClipboardText } from "@phosphor-icons/react";
 
 import { AdminCommandCenter, type WikiAdminCommandRequest } from "@/components/wiki-admin/admin-command-center";
 import type { WikiApiData, WikiUser } from "@/lib/wiki-types";
-import type { ProfileAdminAction } from "../lib/profile-admin-actions";
+import type { ProfileAdminAction } from "../lib/profile-helpers";
 import type { ProfileAdminCommand } from "../types";
 
 type ProfileAdminContentProps = {

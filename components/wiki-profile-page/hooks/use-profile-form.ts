@@ -4,7 +4,7 @@ import { apiRequest, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
 import type { WikiUser } from "@/lib/wiki-types";
-import { MAX_PROFILE_AVATAR_BYTES, PROFILE_AVATAR_TYPES } from "../constants";
+import { MAX_PROFILE_AVATAR_BYTES, PROFILE_AVATAR_TYPES } from "../lib/profile-helpers";
 
 type UseProfileFormOptions = {
   session: WikiUser;

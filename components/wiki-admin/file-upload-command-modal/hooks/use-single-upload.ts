@@ -5,8 +5,7 @@ import { uploadConflictsFromError } from "@/lib/wiki-upload-conflicts";
 import { isUploadCancelled } from "@/lib/wiki-upload";
 import type { UploadState } from "./use-upload-state";
 import type { UnifiedUploadDetails, UnifiedUploadResult } from "../types";
-import { titleFromFile } from "../lib/title-from-file";
-import { uploadConflictDetails } from "../lib/upload-conflict-details";
+import { titleFromFile, uploadConflictDetails } from "../lib/upload-helpers";
 
 /** Uploads one file after validation, asking before it overwrites a file with the same name. */
 export function useSingleUpload(upload: UploadState, inspectArchify: (file: File, openPreview: boolean) => Promise<boolean>) {

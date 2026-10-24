@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { WikiAdminCommandRequest } from "@/components/wiki-admin/admin-command-center";
-import { adminActions } from "../lib/profile-admin-actions";
+import { adminActions } from "../lib/profile-helpers";
 import type { ProfileAdminCommand, ProfileSection } from "../types";
 
 type UseProfileSectionsOptions = {

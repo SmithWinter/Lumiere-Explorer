@@ -39,3 +39,11 @@ export const adminActions: ProfileAdminAction[] = [
 
 export const settingsActions = adminActions.filter((action) => action.command.type === "backup" || action.command.type === "restore");
 export const advancedActions = adminActions.filter((action) => action.command.type === "users" || action.command.type === "audit");
+
+export const MAX_PROFILE_AVATAR_BYTES = 5 * 1024 * 1024;
+export const PROFILE_AVATAR_ACCEPT = "image/png,image/jpeg,image/gif,image/webp";
+export const PROFILE_AVATAR_TYPES = new Set(PROFILE_AVATAR_ACCEPT.split(","));
+
+export function avatarLabel(file: File) {
+  return file.type.replace("image/", "").toUpperCase();
+}

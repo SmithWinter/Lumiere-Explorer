@@ -4,9 +4,7 @@ import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { showWikiToast } from "@/lib/wiki-notifications";
 import type { WikiTrashData } from "@/lib/wiki-types";
-import { buildTrashCategoryMap } from "../lib/build-trash-category-map";
-import { buildTrashRows } from "../lib/build-trash-rows";
-import { buildTrashTree } from "../lib/build-trash-tree";
+import { buildTrashCategoryMap, buildTrashRows, buildTrashTree } from "../lib/trash-helpers";
 
 /** Loads the Trash from the API and derives its rows, folder tree and folder lookup. */
 export function useTrashData(onUnauthorized: (message: string) => void) {

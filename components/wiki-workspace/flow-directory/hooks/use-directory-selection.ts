@@ -1,7 +1,7 @@
 import { useMemo, useRef, type MouseEvent as ReactMouseEvent } from "react";
 
 import type { UploadedFlow, WikiDocument, WikiReaderTarget, WikiSelectionItem } from "@/lib/wiki-types";
-import { selectionKey } from "../lib/selection-key";
+import { selectionKey } from "../lib/directory-helpers";
 
 type UseDirectorySelectionOptions = {
   isAdmin: boolean;

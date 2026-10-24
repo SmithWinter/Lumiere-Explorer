@@ -3,7 +3,7 @@ import { UploadTransferProgress } from "@/components/wiki-admin/upload-transfer-
 import { formatBytes } from "@/lib/wiki-formatters";
 import type { UploadState } from "../hooks/use-upload-state";
 import type { UploadHandlers } from "../types";
-import { jobStatusLabel } from "../lib/job-status-label";
+import { jobStatusLabel } from "../lib/upload-helpers";
 import { SingleQueue } from "./single-queue";
 import { BatchQueue } from "./batch-queue";
 
