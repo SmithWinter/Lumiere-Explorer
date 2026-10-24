@@ -112,6 +112,12 @@ export class TrashDomain {
       }
     });
 
+    for (const categoryId of categoryIds) {
+      const row = this.database.orm.select().from(categories).where(eq(categories.id, categoryId)).get() as CategoryRow | undefined;
+      if (row) {
+        this.searchIndex.indexCategory(row);
+      }
+    }
     for (const flowId of flowIds) {
       const row = this.database.orm.select().from(flows).where(eq(flows.id, flowId)).get() as FlowRow | undefined;
       if (row) {

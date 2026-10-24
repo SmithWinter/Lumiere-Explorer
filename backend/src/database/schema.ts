@@ -126,6 +126,7 @@ export const searchIndex = sqliteTable("wiki_search_index", {
   categoryId: text("category_id"),
   title: text("title").notNull(),
   content: text("content").notNull().default(""),
+  contentKey: text("content_key").notNull().default(""),
   pathText: text("path_text").notNull().default(""),
   indexStatus: text("index_status", { enum: ["pending", "ready", "metadata_only", "failed"] }).notNull().default("pending"),
   updatedAt: text("updated_at").notNull(),

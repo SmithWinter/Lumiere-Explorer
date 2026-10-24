@@ -98,6 +98,23 @@
   font-size: 0.75rem !important;
 }
 
+.wiki-directory-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.wiki-directory-snippet mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
 .wiki-directory-load-more {
   display: block;
   margin: 12px auto 22px;

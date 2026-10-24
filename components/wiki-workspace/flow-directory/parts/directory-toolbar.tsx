@@ -48,8 +48,8 @@ export function DirectoryToolbar({
       <div className="wiki-directory-toolbar-primary">
         <label className="wiki-search-field wiki-directory-search-field">
           <MagnifyingGlass size={20} weight="duotone" aria-hidden="true" />
-          <span className="sr-only">Tìm theo tên tệp</span>
-          <input value={queryInput} onChange={(event) => onQueryChange(event.target.value)} placeholder="Tìm theo tên tệp..." type="search" />
+          <span className="sr-only">Tìm theo tên tệp, thư mục hoặc nội dung</span>
+          <input value={queryInput} onChange={(event) => onQueryChange(event.target.value)} placeholder="Tìm tệp, thư mục, nội dung..." type="search" />
           {queryInput ? (
             <button className="wiki-search-clear" type="button" onClick={() => onQueryChange("")} aria-label="Xoá tìm kiếm">
               <X size={17} weight="bold" aria-hidden="true" />

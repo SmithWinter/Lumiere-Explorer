@@ -303,6 +303,9 @@ export class FolderDomain {
       }
     });
 
+    for (const id of trashedCategoryIds) {
+      this.searchIndex.remove("category", id);
+    }
     for (const flow of flowRows) {
       this.searchIndex.remove("flow", flow.id);
     }

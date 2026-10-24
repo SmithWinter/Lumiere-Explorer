@@ -107,7 +107,7 @@ test("admin creates, uploads, opens, searches and downloads an Archify File", as
   await page.getByRole("button", { name: "Quay lại", exact: true }).click();
 
   await page.getByRole("button", { name: "Mở thư mục E2E Archify" }).dblclick();
-  const search = page.getByPlaceholder("Tìm theo tên tệp...");
+  const search = page.getByPlaceholder("Tìm tệp, thư mục, nội dung...");
   await search.fill("lumiere");
   await expect(flowRow).toBeVisible();
   await captureGuideScreenshot(page, `${prepareScreenshotDirectory()}/05-search-result.png`);

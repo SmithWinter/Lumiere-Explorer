@@ -45,7 +45,7 @@ test("filename search and audit remain available with the admin boundary", async
   await page.getByRole("button", { name: "Tệp", exact: true }).click();
   await expect(page.getByRole("list", { name: "Lumiere Explorer" })).toBeVisible();
 
-  const search = page.getByPlaceholder("Tìm theo tên tệp...");
+  const search = page.getByPlaceholder("Tìm tệp, thư mục, nội dung...");
   await search.fill("lumiere-lite.archify");
   const flowRow = page.locator(".wiki-directory-flow-row").filter({ hasText: "lumiere-lite" });
   await expect(flowRow).toBeVisible();

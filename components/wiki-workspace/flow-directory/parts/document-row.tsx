@@ -3,6 +3,7 @@ import { FileImage, FilePdf, FileText } from "@phosphor-icons/react";
 import type { WikiDocument } from "@/lib/wiki-types";
 import { selectionKey } from "../lib/selection-key";
 import type { DirectoryRowHandlers, DirectorySearchMeta } from "../types";
+import { SearchSnippet } from "./search-snippet";
 
 type DocumentRowProps = {
   document: WikiDocument;
@@ -44,7 +45,8 @@ export function DocumentRow({ document, locationLabel, searchMeta, row }: Docume
         <strong title={document.title}>{document.title}</strong>
         {locationLabel ? <small className="wiki-directory-result-location">{locationLabel}</small> : null}
         <small className="wiki-directory-file-type">{document.documentType === "pdf" ? "PDF" : document.documentType === "image" ? "Hình ảnh" : "Markdown"}</small>
-        {searchMeta?.indexStatus === "metadata_only" ? <small className="wiki-directory-index-status">Tìm theo metadata PDF</small> : null}
+        <SearchSnippet snippet={searchMeta?.snippet} title={document.title} />
+        {searchMeta?.indexStatus === "metadata_only" ? <small className="wiki-directory-index-status">Chỉ tìm theo tên và Folder</small> : null}
         {searchMeta?.indexStatus === "failed" ? <small className="wiki-directory-index-status">Chưa lập chỉ mục đầy đủ</small> : null}
       </span>
     </div>

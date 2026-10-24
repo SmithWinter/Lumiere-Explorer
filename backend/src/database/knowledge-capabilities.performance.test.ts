@@ -94,6 +94,8 @@ test("indexes and searches an 800-file mixed knowledge fixture within the local 
       `# Knowledge ${index}\nSearchable fixture content.`,
     )));
 
+    // Folder names and paths are searchable too, so every Folder is indexed alongside the 800 Files.
+    const folderCount = (database.db.prepare("SELECT COUNT(*) AS count FROM categories").get() as { count: number }).count;
     const index = new SearchIndexService(database);
     const rebuildStart = performance.now();
     const rebuildResult = await index.rebuildIndex();
@@ -103,12 +105,12 @@ test("indexes and searches an 800-file mixed knowledge fixture within the local 
       const started = performance.now();
       const result = index.search({ q: "knowledge", page: 1, limit: 20 });
       durations.push(performance.now() - started);
-      assert.equal(result.total, 800);
+      assert.equal(result.total, 800 + folderCount);
     }
     durations.sort((left, right) => left - right);
     const p95Ms = durations[Math.ceil(durations.length * 0.95) - 1] ?? 0;
     console.log(`knowledge-performance files=800 rebuildMs=${rebuildMs.toFixed(1)} searchP95Ms=${p95Ms.toFixed(1)} fts=${rebuildResult.fts}`);
-    assert.equal(rebuildResult.indexed, 800);
+    assert.equal(rebuildResult.indexed, 800 + folderCount);
     assert.ok(rebuildMs < 5_000, `index rebuild exceeded local budget: ${rebuildMs.toFixed(1)}ms`);
     assert.ok(p95Ms < 500, `search p95 exceeded local budget: ${p95Ms.toFixed(1)}ms`);
   } finally {

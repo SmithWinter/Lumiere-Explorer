@@ -20,6 +20,7 @@ export class DatabaseMigrations {
     this.ensureKnowledgeTables();
     this.migrateDescriptionFields();
     this.migrateDocumentTypeConstraint();
+    this.ensureSearchContentKeyColumn();
   }
 
   /** Creates the canonical tables and indexes when the database file is new. */
@@ -232,6 +233,13 @@ export class DatabaseMigrations {
       this.db.exec("ALTER TABLE users ADD COLUMN deleted_at TEXT");
     }
     this.db.exec("CREATE INDEX IF NOT EXISTS idx_users_deleted_at ON users(deleted_at)");
+  }
+
+  /** Remembers which stored File the indexed text came from, so a rebuild can reuse it. */
+  private ensureSearchContentKeyColumn() {
+    if (!this.hasColumn("wiki_search_index", "content_key")) {
+      this.db.exec("ALTER TABLE wiki_search_index ADD COLUMN content_key TEXT NOT NULL DEFAULT ''");
+    }
   }
 
   private ensureKnowledgeTables() {

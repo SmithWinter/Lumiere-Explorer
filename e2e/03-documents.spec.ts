@@ -41,6 +41,12 @@ test("admin uploads Markdown, PDF and images; members can read and download them
   const markdownRow = page.locator(".wiki-directory-document-row").filter({ hasText: "e2e-dropped" });
   await expect(markdownRow).toBeVisible();
 
+  // Markdown text is searchable without diacritics, and the matched words are highlighted.
+  const search = page.getByPlaceholder("Tìm tệp, thư mục, nội dung...");
+  await search.fill("bao ve");
+  await expect(markdownRow.locator(".wiki-directory-snippet mark").first()).toHaveText(/bảo/i);
+  await search.fill("");
+
   const markdownHref = await documentHref(page, "e2e-dropped");
   await markdownRow.dblclick();
   await expect(page).toHaveURL(/\/explorer\/?$/);

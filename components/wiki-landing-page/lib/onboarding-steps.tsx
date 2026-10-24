@@ -20,7 +20,7 @@ export const onboardingSteps = [
     kicker: "02 / Finder",
     title: "Duyệt kho như một Finder.",
     copy: "Đi theo breadcrumb, mở Folder và giữ đúng ngữ cảnh của từng tệp thay vì tìm trong một danh sách phẳng.",
-    points: ["Chỉ hiển thị cấp hiện tại", "Tìm theo tên tệp", "Back và Forward theo lịch sử"],
+    points: ["Chỉ hiển thị cấp hiện tại", "Tìm theo tên, thư mục và nội dung", "Back và Forward theo lịch sử"],
     icon: <FolderOpen size={18} weight="duotone" aria-hidden="true" />,
     preview: "image",
     image: "/setup-assistant-folder.png",

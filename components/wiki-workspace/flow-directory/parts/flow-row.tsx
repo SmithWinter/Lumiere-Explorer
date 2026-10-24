@@ -3,6 +3,7 @@ import { Blueprint } from "@phosphor-icons/react";
 import type { UploadedFlow } from "@/lib/wiki-types";
 import { selectionKey } from "../lib/selection-key";
 import type { DirectoryRowHandlers, DirectorySearchMeta } from "../types";
+import { SearchSnippet } from "./search-snippet";
 
 type FlowRowProps = {
   flow: UploadedFlow;
@@ -38,6 +39,7 @@ export function FlowRow({ flow, locationLabel, searchMeta, row }: FlowRowProps) 
         <strong>{flow.title}</strong>
         {locationLabel ? <small className="wiki-directory-result-location">{locationLabel}</small> : null}
         <small className="wiki-directory-file-type">Archify</small>
+        <SearchSnippet snippet={searchMeta?.snippet} title={flow.title} />
         {searchMeta?.indexStatus === "pending" ? <small className="wiki-directory-index-status">Đang lập chỉ mục</small> : null}
         {searchMeta?.indexStatus === "failed" ? <small className="wiki-directory-index-status">Chưa lập chỉ mục đầy đủ</small> : null}
       </span>

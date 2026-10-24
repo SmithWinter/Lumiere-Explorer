@@ -3,6 +3,7 @@ import { FolderOpen } from "@phosphor-icons/react";
 import type { WikiCategory } from "@/lib/wiki-types";
 import { selectionKey } from "../lib/selection-key";
 import type { DirectoryRowHandlers, DirectorySearchMeta } from "../types";
+import { SearchSnippet } from "./search-snippet";
 
 type CategoryRowProps = {
   category: WikiCategory;
@@ -13,7 +14,7 @@ type CategoryRowProps = {
   row: DirectoryRowHandlers;
 };
 
-export function CategoryRow({ category, locationLabel, flowCount, documentCount, row }: CategoryRowProps) {
+export function CategoryRow({ category, locationLabel, searchMeta, flowCount, documentCount, row }: CategoryRowProps) {
   const { isAdmin, selectedKeys, onItemClick, onCategoryDoubleClick, onContextMenu, onSelectionToggle } = row;
   return (
     <div
@@ -48,6 +49,7 @@ export function CategoryRow({ category, locationLabel, flowCount, documentCount,
       <span className="wiki-directory-folder-copy">
         <strong>{category.label}</strong>
         {locationLabel ? <small className="wiki-directory-result-location">{locationLabel}</small> : null}
+        <SearchSnippet snippet={searchMeta?.snippet} title={category.label} />
       </span>
       <span className="wiki-directory-count">{flowCount + documentCount} tệp</span>
     </div>
