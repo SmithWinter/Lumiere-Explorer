@@ -2,7 +2,6 @@ import { normalizeWikiErrorMessage } from "@/lib/wiki-errors";
 
 const API_BASE_URL = (process.env.WIKIEXPLORER_NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").replace(/\/$/, "");
 export const LUMIERE_API_TIMEOUT_MS = 15_000;
-export const LUMIERE_API_DOWNLOAD_TIMEOUT_MS = 60_000;
 
 export function apiUrl(path: string) {
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
@@ -116,39 +115,4 @@ export async function apiText(url: string, init?: RequestInit) {
     }
     return body;
   }, LUMIERE_API_TIMEOUT_MS);
-}
-
-export async function apiDownload(url: string, init?: RequestInit) {
-  return withApiTimeout(url, init ?? {}, async (response) => {
-    if (!response.ok) {
-      const payload = await response.json().catch(() => ({})) as ApiError | null;
-      throw new ApiRequestError(apiErrorMessage(payload, "Không thể tải file."), response.status, payload?.code, payload);
-    }
-    return {
-      blob: await response.blob(),
-      fileName: downloadFileName(response.headers.get("Content-Disposition")),
-      contentType: response.headers.get("Content-Type") ?? "application/octet-stream",
-    };
-  }, LUMIERE_API_DOWNLOAD_TIMEOUT_MS);
-}
-
-function downloadFileName(contentDisposition: string | null) {
-  if (!contentDisposition) {
-    return null;
-  }
-  const encoded = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-  const plain = contentDisposition.match(/filename="([^"]+)"/i)?.[1]
-    ?? contentDisposition.match(/filename=([^;]+)/i)?.[1];
-  let candidate = plain;
-  if (encoded) {
-    try {
-      candidate = decodeURIComponent(encoded);
-    } catch {
-      candidate = undefined;
-    }
-  }
-  if (!candidate) {
-    return null;
-  }
-  return candidate.replace(/[\\/\r\n]/g, "_").trim() || null;
 }

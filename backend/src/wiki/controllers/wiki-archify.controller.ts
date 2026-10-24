@@ -10,21 +10,22 @@ import {
   Put,
   Query,
   Res,
-  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { createReadStream } from "node:fs";
 import type { Response } from "express";
 import { AdminGuard } from "../../auth/admin.guard";
 import { AuthGuard } from "../../auth/auth.guard";
 import { CurrentUser } from "../../auth/current-user.decorator";
+import { FileLoggerService } from "../../common/file-logger.service";
+import { sendStoredFile, storedFileAt } from "../../common/stored-file-response";
 import type { AuthUser } from "../../common/types";
 import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../../common/staged-upload";
 import { CreateFlowDto } from "../dto/create-flow.dto";
 import { UpdateFlowDetailsDto } from "../dto/update-flow-details.dto";
+import { sendFlowEntrypoint } from "../files/archify/html-head-injector";
 import { MAX_WIKI_UPLOAD_BYTES } from "../uploads/upload-limits";
 import { WikiService } from "../wiki.service";
 
@@ -33,6 +34,7 @@ import { WikiService } from "../wiki.service";
 export class WikiArchifyController {
   constructor(
     private readonly wikiService: WikiService,
+    private readonly logger: FileLoggerService,
   ) {}
 
   @Post("flows")
@@ -106,28 +108,23 @@ export class WikiArchifyController {
   }
 
   @Get("flows/:id/download")
-  async downloadFlow(@Param("id") id: string, @Res({ passthrough: true }) response: Response) {
+  async downloadFlow(@Param("id") id: string, @Res() response: Response) {
     const result = await this.wikiService.getFlowArchive(id);
-    const fileName = result.flow.originalFileName.replace(/["\\\r\n]/g, "_");
-    response.setHeader("Content-Type", "application/zip");
-    response.setHeader("Content-Length", String(result.sizeBytes));
-    response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
-    response.setHeader("Cache-Control", "private, no-store");
-    return new StreamableFile(createReadStream(result.filePath));
+    await sendStoredFile(
+      response,
+      storedFileAt(result.filePath, result.flow.originalFileName, "application/zip"),
+      "attachment",
+      this.logger,
+    );
   }
 
   @Get("flows/:id/view")
   async viewFlow(
     @Param("id") id: string,
     @Query("controls") controls: string | undefined,
-    @Res({ passthrough: true }) response: Response,
+    @Res() response: Response,
   ) {
-    const result = await this.wikiService.getFlowEntrypoint(id, { showZoomControls: controls === "zoom" });
-    response.setHeader("Content-Type", "text/html; charset=utf-8");
-    response.setHeader("Content-Length", String(result.html.byteLength));
-    response.setHeader("Content-Disposition", "inline");
-    response.setHeader("Cache-Control", "private, no-store");
-    response.setHeader("Content-Security-Policy", "sandbox allow-scripts");
-    return new StreamableFile(result.html);
+    const result = await this.wikiService.getFlowEntrypoint(id);
+    await sendFlowEntrypoint(response, result.filePath, { showZoomControls: controls === "zoom" }, this.logger);
   }
 }

@@ -139,12 +139,3 @@ export const EMBED_ZOOM_CONTROLS_STYLE = `
     display: none !important;
   }
 </style>`;
-
-export function addEmbedZoomControls(html: Buffer) {
-  const source = html.toString("utf8");
-  if (source.includes("data-lumiere-flow-player-controls")) {
-    return html;
-  }
-
-  return Buffer.from(source.replace(/<\/head>/i, `${EMBED_ZOOM_CONTROLS_STYLE}</head>`), "utf8");
-}

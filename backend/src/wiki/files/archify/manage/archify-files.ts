@@ -10,7 +10,7 @@ import type { WorkspaceSnapshot } from "../../../shared/workspace-snapshot";
 import type { FolderDomain } from "../../../folders/folder-domain";
 import { BadRequestException, NotFoundException, ConflictException } from "@nestjs/common";
 import { and, eq, isNull } from "drizzle-orm";
-import { mkdir, rm, stat, unlink, readFile, rename, access } from "node:fs/promises";
+import { mkdir, rm, stat, unlink, rename, access } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import type { AuthUser, FlowRecord } from "../../../../common/types";
 import { categories, flows } from "../../../../database/schema";
@@ -18,7 +18,7 @@ import { moveFileExclusive, stagedUploadPath } from "../../../../common/staged-u
 import { MAX_WIKI_UPLOAD_BYTES } from "../../../uploads/upload-limits";
 import { ARCHIFY_FILE_EXTENSION, isSupportedArchifyUploadName, safeArchifyFileName } from "../flow-file-name";
 import { uploadConflictException } from "../../../uploads/upload-conflict";
-import { FlowRow, mapFlow, FlowExtraction, addEmbedZoomControls } from "../../../shared/wiki-records";
+import { FlowRow, mapFlow, FlowExtraction } from "../../../shared/wiki-records";
 import path from "node:path";
 import type { UpdateFlowDetailsDto } from "../../../dto/update-flow-details.dto";
 
@@ -565,7 +565,7 @@ export class ArchifyFiles {
     }
   }
 
-  async getFlowEntrypoint(flowId: string, options: { showZoomControls?: boolean } = {}) {
+  async getFlowEntrypoint(flowId: string) {
     const row = this.database.orm
       .select()
       .from(flows)
@@ -592,8 +592,8 @@ export class ArchifyFiles {
     }
 
     try {
-      const html = await readFile(entrypointPath);
-      return { flow, html: options.showZoomControls ? addEmbedZoomControls(html) : html };
+      await stat(entrypointPath);
+      return { flow, filePath: entrypointPath };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
         throw new NotFoundException("Không tìm thấy tệp HTML của File Archify.");

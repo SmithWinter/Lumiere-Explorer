@@ -189,7 +189,7 @@ export class WikiService {
     return this.files.archify.getFlowArchive(flowId);
   }
 
-  async getFlowEntrypoint(flowId: string, options: { showZoomControls?: boolean } = {}) {
-    return this.files.archify.getFlowEntrypoint(flowId, options);
+  async getFlowEntrypoint(flowId: string) {
+    return this.files.archify.getFlowEntrypoint(flowId);
   }
 }

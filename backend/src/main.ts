@@ -47,7 +47,7 @@ async function bootstrap() {
       .map((origin) => origin.trim())
       .filter(Boolean),
     credentials: true,
-    exposedHeaders: ["Content-Disposition", "Content-Length", "Content-Type"],
+    exposedHeaders: ["Accept-Ranges", "Content-Disposition", "Content-Length", "Content-Range", "Content-Type"],
   });
   app.use((_request: Request, response: Response, next: NextFunction) => {
     response.removeHeader("X-Powered-By");

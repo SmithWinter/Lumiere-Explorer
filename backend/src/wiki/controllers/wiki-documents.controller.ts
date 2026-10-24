@@ -8,17 +8,17 @@ import {
   Patch,
   Post,
   Res,
-  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { createReadStream } from "node:fs";
 import type { Response } from "express";
 import { AdminGuard } from "../../auth/admin.guard";
 import { AuthGuard } from "../../auth/auth.guard";
 import { CurrentUser } from "../../auth/current-user.decorator";
+import { FileLoggerService } from "../../common/file-logger.service";
+import { sendStoredFile, storedFileAt } from "../../common/stored-file-response";
 import type { AuthUser } from "../../common/types";
 import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../../common/staged-upload";
 import { CreateMarkdownDocumentDto } from "../dto/create-markdown-document.dto";
@@ -32,6 +32,7 @@ import { WikiService } from "../wiki.service";
 export class WikiDocumentsController {
   constructor(
     private readonly wikiService: WikiService,
+    private readonly logger: FileLoggerService,
   ) {}
 
   @Post("documents/markdown")
@@ -75,23 +76,24 @@ export class WikiDocumentsController {
   }
 
   @Get("documents/:id/content")
-  async viewDocument(@Param("id") id: string, @Res({ passthrough: true }) response: Response) {
+  async viewDocument(@Param("id") id: string, @Res() response: Response) {
     const result = await this.wikiService.getDocumentFile(id);
-    response.setHeader("Content-Type", result.document.mimeType);
-    response.setHeader("Content-Length", String(result.sizeBytes));
-    response.setHeader("Content-Disposition", "inline");
-    response.setHeader("Cache-Control", "private, no-store");
-    return new StreamableFile(createReadStream(result.filePath));
+    await sendStoredFile(
+      response,
+      storedFileAt(result.filePath, result.document.originalFileName, result.document.mimeType),
+      "inline",
+      this.logger,
+    );
   }
 
   @Get("documents/:id/download")
-  async downloadDocument(@Param("id") id: string, @Res({ passthrough: true }) response: Response) {
+  async downloadDocument(@Param("id") id: string, @Res() response: Response) {
     const result = await this.wikiService.getDocumentFile(id);
-    const fileName = result.document.originalFileName.replace(/["\\\r\n]/g, "_");
-    response.setHeader("Content-Type", result.document.mimeType);
-    response.setHeader("Content-Length", String(result.sizeBytes));
-    response.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
-    response.setHeader("Cache-Control", "private, no-store");
-    return new StreamableFile(createReadStream(result.filePath));
+    await sendStoredFile(
+      response,
+      storedFileAt(result.filePath, result.document.originalFileName, result.document.mimeType),
+      "attachment",
+      this.logger,
+    );
   }
 }
