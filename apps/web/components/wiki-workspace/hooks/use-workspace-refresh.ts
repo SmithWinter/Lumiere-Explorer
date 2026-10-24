@@ -1,10 +1,10 @@
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
+import { isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { showWikiToast } from "@/lib/wiki-notifications";
-import { wikiQueryKeys } from "@/lib/wiki-queries";
+import { fetchWikiTrash, wikiQueryKeys } from "@/lib/wiki-queries";
 import type { WikiUser } from "@/lib/wiki-types";
 
 type UseWorkspaceRefreshOptions = {
@@ -38,14 +38,18 @@ export function useWorkspaceRefresh({ session, isAdmin, mode, returnToLogin, set
     }
 
     try {
-      const trash = await apiCall("get", "/wiki/trash");
+      const trash = await queryClient.fetchQuery({
+        queryKey: wikiQueryKeys.trash,
+        queryFn: ({ signal }) => fetchWikiTrash(signal),
+        staleTime: 0,
+      });
       setHasTrashItems(trash.categories.length + trash.flows.length + trash.documents.length > 0);
     } catch (error) {
       if (isUnauthorizedError(error)) {
         returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
       }
     }
-  }, [isAdmin, mode, returnToLogin, session, setHasTrashItems]);
+  }, [isAdmin, mode, queryClient, returnToLogin, session, setHasTrashItems]);
 
   useEffect(() => {
     void refreshTrashState();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent } from "react";
 
 import { archifyUploadErrorMessage, ARCHIFY_ZIP_ONLY_MESSAGE } from "@/lib/wiki-errors";
 import { isInvalidUploadFileError, isUploadCancelled } from "@/lib/wiki-upload";
@@ -53,15 +53,16 @@ export function useInspectArchify(upload: UploadState) {
         setPreviewLoading(false);
       }
     }
-  }, [onInspect, ensureUploaded, markUploadStale, markUploadRejected]);
+  }, [onInspect, ensureUploaded, markUploadStale, markUploadRejected, inspectionRequestRef, setInspection, setPreviewFile, setPreviewLoading, setPreviewOpen]);
 
   // The callbacks are recreated on every render of the parent; only a new dropped file may start an inspection.
-  const inspectArchifyRef = useRef(inspectArchify);
-  inspectArchifyRef.current = inspectArchify;
+  const inspectInitialFile = useEffectEvent((nextFile: File) => {
+    void inspectArchify(nextFile, false);
+  });
 
   useEffect(() => {
     if (initialFile && classifyWikiUpload(initialFile) === "archify") {
-      void inspectArchifyRef.current(initialFile, false);
+      inspectInitialFile(initialFile);
     }
   }, [initialFile]);
 

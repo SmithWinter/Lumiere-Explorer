@@ -24,15 +24,12 @@ export function useTrashNavigation({ trashTree, trashCategoryMap, setContextMenu
     trashNavigationRef.current = trashNavigation;
   }, [trashNavigation]);
 
-  useEffect(() => {
-    if (!currentTrashCategoryId || trashCategoryMap.has(currentTrashCategoryId)) {
-      return;
-    }
-    const rootNavigation = { entries: [null], index: 0 } satisfies TrashNavigationState;
+  // The folder being browsed was restored or purged: start again from the Trash root. Adjusting state
+  // while rendering, instead of in an effect, avoids painting the missing folder first.
+  if (currentTrashCategoryId && !trashCategoryMap.has(currentTrashCategoryId)) {
     setCurrentTrashCategoryId(null);
-    trashNavigationRef.current = rootNavigation;
-    setTrashNavigation(rootNavigation);
-  }, [currentTrashCategoryId, trashCategoryMap]);
+    setTrashNavigation({ entries: [null], index: 0 });
+  }
 
   const navigateToTrashCategory = (categoryId: string | null) => {
     if (categoryId === currentTrashCategoryId) {

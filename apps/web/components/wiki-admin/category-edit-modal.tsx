@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEve
 import { createPortal } from "react-dom";
 
 import type { WikiCategory } from "@/lib/wiki-types";
+import { usePortalTarget } from "@/lib/wiki-portal-target";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 
 export type CategoryEditUpdate = {
@@ -25,13 +26,17 @@ export function CategoryEditModal({ category, workspaceBusy, onClose, onSave }: 
   const closeTimerRef = useRef<number | null>(null);
   const isClosingRef = useRef(false);
   const [isClosing, setIsClosing] = useState(false);
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const portalTarget = usePortalTarget();
   const [label, setLabel] = useState(category.label);
   const clearSelection = useWikiWorkspaceStore((state) => state.clearSelection);
 
-  useEffect(() => {
+  // Another folder, or a rename saved elsewhere, restarts the form; adjusted while rendering, not in an effect.
+  const categoryKey = `${category.id}\u0000${category.label}`;
+  const [formCategoryKey, setFormCategoryKey] = useState(categoryKey);
+  if (formCategoryKey !== categoryKey) {
+    setFormCategoryKey(categoryKey);
     setLabel(category.label);
-  }, [category.id, category.label]);
+  }
 
   const requestClose = useCallback(() => {
     if (isClosingRef.current) {
@@ -46,10 +51,6 @@ export function CategoryEditModal({ category, workspaceBusy, onClose, onSave }: 
       onClose();
     }, prefersReducedMotion ? 0 : CATEGORY_MODAL_CLOSE_DURATION_MS);
   }, [onClose]);
-
-  useEffect(() => {
-    setPortalTarget(document.body);
-  }, []);
 
   useEffect(() => {
     clearSelection();

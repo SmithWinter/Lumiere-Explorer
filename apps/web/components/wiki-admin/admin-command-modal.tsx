@@ -4,6 +4,8 @@ import { X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { usePortalTarget } from "@/lib/wiki-portal-target";
+
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 
 type AdminCommandModalProps = {
@@ -36,7 +38,7 @@ export function AdminCommandModal({
   const isClosingRef = useRef(false);
   const titleId = useId();
   const [isClosing, setIsClosing] = useState(false);
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const portalTarget = usePortalTarget(!page);
   const clearSelection = useWikiWorkspaceStore((state) => state.clearSelection);
 
   const requestClose = useCallback(() => {
@@ -52,12 +54,6 @@ export function AdminCommandModal({
       onClose();
     }, prefersReducedMotion ? 0 : ADMIN_COMMAND_MODAL_CLOSE_DURATION_MS);
   }, [busy, onClose]);
-
-  useEffect(() => {
-    if (!page) {
-      setPortalTarget(document.body);
-    }
-  }, [page]);
 
   useEffect(() => {
     clearSelection();

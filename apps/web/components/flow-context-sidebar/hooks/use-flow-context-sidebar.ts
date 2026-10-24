@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import {
   buildFlowContextTree,
@@ -17,12 +17,19 @@ export function useFlowContextSidebar(
   const normalizedQuery = query.trim().toLocaleLowerCase("vi");
   const currentCategoryKey = categoryPath.map((segment) => segment.id).join("\u0000");
   const currentCategoryIds = useMemo(
-    () => new Set(categoryPath.map((segment) => segment.id)),
+    () => new Set(currentCategoryKey.split("\u0000").filter(Boolean)),
     [currentCategoryKey],
   );
-  const [expandedCategoryIds, setExpandedCategoryIds] = useState<Set<string>>(
-    () => new Set(categoryPath.map((segment) => segment.id)),
-  );
+  const [expandedCategoryIds, setExpandedCategoryIds] = useState<Set<string>>(() => new Set(currentCategoryIds));
+  // When another file opens, expand the folders on its path (keeping what the user already opened). Done
+  // while rendering so the tree never paints with the new branch collapsed.
+  const [expandedForKey, setExpandedForKey] = useState(currentCategoryKey);
+  if (expandedForKey !== currentCategoryKey) {
+    setExpandedForKey(currentCategoryKey);
+    if ([...currentCategoryIds].some((categoryId) => !expandedCategoryIds.has(categoryId))) {
+      setExpandedCategoryIds(new Set([...expandedCategoryIds, ...currentCategoryIds]));
+    }
+  }
   const tree = useMemo(
     () => buildFlowContextTree(flowOptions, normalizedQuery),
     [flowOptions, normalizedQuery],
@@ -68,26 +75,10 @@ export function useFlowContextSidebar(
   };
 
   useEffect(() => {
-    const nextCategoryIds = currentCategoryKey.split("\u0000").filter(Boolean);
-
-    setExpandedCategoryIds((current) => {
-      const next = new Set(current);
-      let hasNewCategory = false;
-
-      nextCategoryIds.forEach((categoryId) => {
-        if (!next.has(categoryId)) {
-          next.add(categoryId);
-          hasNewCategory = true;
-        }
-      });
-
-      return hasNewCategory ? next : current;
-    });
-  }, [currentCategoryKey]);
-
-  useEffect(() => {
     return () => clearCloseTimer();
   }, []);
+
+  const closeOnEscape = useEffectEvent(() => closeSidebar());
 
   useEffect(() => {
     if (!isOpen) {
@@ -96,7 +87,7 @@ export function useFlowContextSidebar(
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        closeSidebar();
+        closeOnEscape();
       }
     };
 

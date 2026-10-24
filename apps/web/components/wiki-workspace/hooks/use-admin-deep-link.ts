@@ -66,5 +66,5 @@ export function useAdminDeepLink({ session, data, isAdmin, onCommand }: UseAdmin
     if (command) {
       onCommand(command);
     }
-  }, [data, isAdmin, session]);
+  }, [data, isAdmin, onCommand, session]);
 }

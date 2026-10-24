@@ -28,7 +28,7 @@ export function useFileSelection(upload: UploadState, inspectArchify: (file: Fil
     } else {
       setInspection(null);
     }
-  }, [inspectArchify, discardUpload]);
+  }, [inspectArchify, discardUpload, inspectionRequestRef, setBatchError, setBatchProgress, setFile, setInspection, setManifest, setPreviewFile, setPreviewOpen]);
 
   const appendManifest = useCallback((nextManifest: WikiFolderDropManifest) => {
     const currentManifest = manifest ?? (file ? createWikiFilesDropManifest([file]) : null);
@@ -44,7 +44,7 @@ export function useFileSelection(upload: UploadState, inspectArchify: (file: Fil
     setBatchError(null);
     setBatchProgress(null);
     setManifest(combinedManifest);
-  }, [file, manifest, discardUpload]);
+  }, [file, manifest, discardUpload, inspectionRequestRef, setBatchError, setBatchProgress, setFile, setInspection, setManifest, setPreviewFile, setPreviewOpen]);
 
   const chooseFiles = useCallback((files: File[]) => {
     if (files.length === 0) {

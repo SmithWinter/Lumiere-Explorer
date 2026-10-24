@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 
 import type { UploadState } from "./use-upload-state";
@@ -9,7 +9,7 @@ export function useSyncInitialSelection(upload: UploadState) {
 
   const seenSelectionRef = useRef<{ file: File | null; manifest: unknown } | null>(null);
 
-  useEffect(() => {
+  const resetToInitialSelection = useEffectEvent(() => {
     const seen = seenSelectionRef.current;
     if (seen && (seen.file !== initialFile || seen.manifest !== initialManifest)) {
       discardUpload();
@@ -23,5 +23,9 @@ export function useSyncInitialSelection(upload: UploadState) {
     setBatchProgress(null);
     setBatchError(null);
     setOverwriteRequest(null);
+  });
+
+  useEffect(() => {
+    resetToInitialSelection();
   }, [initialFile, initialManifest]);
 }

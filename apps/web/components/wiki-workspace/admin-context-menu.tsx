@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+
+import { usePortalTarget } from "@/lib/wiki-portal-target";
 
 export type WikiAdminContextMenuItem = {
   id: string;
@@ -20,12 +22,8 @@ type WikiAdminContextMenuProps = {
 };
 
 export function WikiAdminContextMenu({ x, y, items, onClose }: WikiAdminContextMenuProps) {
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const portalTarget = usePortalTarget();
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  useEffect(() => {
-    setPortalTarget(document.body);
-  }, []);
 
   useEffect(() => {
     if (!portalTarget) {
@@ -69,8 +67,11 @@ export function WikiAdminContextMenu({ x, y, items, onClose }: WikiAdminContextM
 
     document.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("scroll", handleScroll, true);
+    // Scroll events are delivered on the next frame, so a scroll that happened just before the menu opened
+    // (bringing the row into view, a trailing wheel scroll) would close it at once; listen from that frame.
+    const scrollFrame = window.requestAnimationFrame(() => window.addEventListener("scroll", handleScroll, true));
     return () => {
+      window.cancelAnimationFrame(scrollFrame);
       document.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", handleScroll, true);

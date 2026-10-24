@@ -7,12 +7,13 @@ export default defineConfig([
   ...nextTypescript,
   {
     rules: {
-      // eslint-plugin-react-hooks v7 compiler-aware rules. The existing components
-      // reset or derive state inside effects and read refs while rendering by design;
-      // untangling those needs per-component redesign, so they report as warnings
-      // until each component is reworked.
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/refs": "warn",
+      // Every component follows the hook rules now; fail the build on a new violation
+      // instead of letting warnings pile up again.
+      "react-hooks/exhaustive-deps": "error",
+      "react-hooks/set-state-in-effect": "error",
+      "react-hooks/refs": "error",
+      "jsx-a11y/role-has-required-aria-props": "error",
+      "jsx-a11y/role-supports-aria-props": "error",
     },
   },
   globalIgnores([".next/**", ".next-build-check/**", "out/**", "build/**", "next-env.d.ts"]),

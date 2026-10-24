@@ -30,6 +30,19 @@ export function useAuditStream(entityKind: WikiAuditEntityKind | undefined, enti
   const streamKeyRef = useRef("");
   const streamKey = `${entityId ?? ""}|${filterKind}|${action}`;
 
+  // A new filter starts an empty stream. Resetting while rendering, not in the effect below, keeps the
+  // previous filter's lines from flashing on screen.
+  const [renderedStreamKey, setRenderedStreamKey] = useState(streamKey);
+  if (renderedStreamKey !== streamKey) {
+    setRenderedStreamKey(streamKey);
+    setItems([]);
+    setLoading(true);
+    setLoadingOlder(false);
+    setHasOlder(false);
+    setFollowing(true);
+    setError(null);
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     let disposed = false;
@@ -40,12 +53,6 @@ export function useAuditStream(entityKind: WikiAuditEntityKind | undefined, enti
     nextOlderPageRef.current = 2;
     loadingOlderRef.current = false;
     followTerminalRef.current = true;
-    setItems([]);
-    setLoading(true);
-    setLoadingOlder(false);
-    setHasOlder(false);
-    setFollowing(true);
-    setError(null);
 
     const applyLatestPage = (result: AuditPageResponse, initial: boolean) => {
       const current = itemsRef.current;

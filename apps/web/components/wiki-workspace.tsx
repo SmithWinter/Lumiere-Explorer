@@ -121,12 +121,12 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
 
   useSessionMonitor({ session, returnToLogin, refreshWorkspace });
 
-  const { normalizedQuery, searchResults, searchQuery, searchItems, nextSearchPage } = useWorkspaceSearch({
+  const { normalizedQuery, searchResults, searchQuery, searchTotal, searchHasMore, nextSearchPage } = useWorkspaceSearch({
     query,
     data,
     enabled: Boolean(session) && mode === "explorer",
   });
-  const directorySummary = useDirectorySummary({ data, selectedCategoryId, normalizedQuery, searchResults, searchQuery });
+  const directorySummary = useDirectorySummary({ data, selectedCategoryId, normalizedQuery, searchResults, searchTotal });
 
   useSelectionPrune(data);
 
@@ -249,7 +249,7 @@ export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
                   searchResults={searchResults}
                   searchLoading={Boolean(normalizedQuery) && (searchQuery.isLoading || searchQuery.isFetching)}
                   searchError={searchQuery.error ? wikiErrorMessage(searchQuery.error, "Không thể tìm theo tên file.") : null}
-                  searchHasMore={Boolean(searchQuery.data && searchItems.length < searchQuery.data.total)}
+                  searchHasMore={searchHasMore}
                   onSearchPageNext={nextSearchPage}
                   isAdmin={isAdmin}
                   onSelectCategory={navigateToCategory}

@@ -18,19 +18,15 @@ export function useProfileForm({ session, onSessionChange, onSessionEnded }: Use
   const [department, setDepartment] = useState(session.department ?? "");
   const [jobTitle, setJobTitle] = useState(session.jobTitle ?? "");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!avatarFile) {
-      setAvatarPreviewUrl(null);
-      return undefined;
-    }
+  const avatarPreviewUrl = useMemo(() => avatarFile ? URL.createObjectURL(avatarFile) : null, [avatarFile]);
 
-    const objectUrl = URL.createObjectURL(avatarFile);
-    setAvatarPreviewUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [avatarFile]);
+  useEffect(() => () => {
+    if (avatarPreviewUrl) {
+      URL.revokeObjectURL(avatarPreviewUrl);
+    }
+  }, [avatarPreviewUrl]);
 
   const currentAvatarUrl = useMemo(
     () => avatarPreviewUrl ?? (session.avatarUrl ? apiUrl(session.avatarUrl) : null),

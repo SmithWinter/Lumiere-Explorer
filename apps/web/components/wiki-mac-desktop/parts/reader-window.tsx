@@ -1,16 +1,17 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject } from "react";
 
 import type { DesktopState } from "../hooks/use-desktop-state";
 import type { DesktopActions } from "../hooks/use-desktop-actions";
 
 type ReaderWindowProps = {
   desktop: DesktopState;
+  windowRef: RefObject<HTMLElement | null>;
   actions: DesktopActions;
   reader: ReactNode;
 };
 
-export function ReaderWindow({ desktop, actions, reader }: ReaderWindowProps) {
-  const { readerRef, readerMounted, readerPhase, readerMinimized, readerMaximized, readerFocused } = desktop;
+export function ReaderWindow({ desktop, windowRef, actions, reader }: ReaderWindowProps) {
+  const { readerMounted, readerPhase, readerMinimized, readerMaximized, readerFocused } = desktop;
   const { windowZIndex, focusWindow, closeReader, minimizeWindow, toggleMaximizeWindow, handleReaderAnimationEnd } = actions;
   if (!readerMounted) {
     return null;
@@ -18,7 +19,7 @@ export function ReaderWindow({ desktop, actions, reader }: ReaderWindowProps) {
 
   return (
     <section
-      ref={readerRef}
+      ref={windowRef}
       className={`mac-reader-window wiki-liquid-glass-window${readerFocused ? " is-focused" : ""}${readerMinimized ? " is-minimized" : ""}${readerMaximized ? " is-maximized" : ""}${readerPhase === "opening" ? " is-scale-opening" : readerPhase === "closing" ? " is-scale-closing" : ""}`}
       style={{ zIndex: windowZIndex("reader") }}
       tabIndex={-1}

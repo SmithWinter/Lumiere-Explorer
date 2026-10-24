@@ -21,8 +21,7 @@ export function TrashCard({ node, selected, itemBusy, depth, busy, onContextMenu
       className={`wiki-trash-card${selected ? " is-selected" : ""}`}
       data-trash-kind={node.kind}
       data-trash-depth={depth}
-            role="listitem"
-      aria-selected={selected}
+      role="listitem"
       aria-label={`${node.kind === "category" ? "Thư mục" : "Tệp"}: ${node.label}`}
       tabIndex={0}
       onContextMenu={(event) => onContextMenu(event, node)}

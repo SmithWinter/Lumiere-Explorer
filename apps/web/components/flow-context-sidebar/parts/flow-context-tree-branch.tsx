@@ -32,6 +32,7 @@ export function FlowContextTreeBranch({
     <li
       className={`archify-context-tree-node${isCurrentBranch ? " is-current-branch" : ""}`}
       role="treeitem"
+      aria-selected={false}
       aria-expanded={hasChildren ? isExpanded : undefined}
       aria-level={depth + 1}
     >
@@ -79,6 +80,7 @@ export function FlowContextTreeBranch({
                 className="archify-context-tree-node archify-context-tree-flow-node"
                 key={flow.id}
                 role="treeitem"
+                aria-selected={isCurrent}
                 aria-level={depth + 2}
               >
                 <Link

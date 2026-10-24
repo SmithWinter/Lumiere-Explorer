@@ -70,7 +70,7 @@ function useFocusReturn(command: WikiAdminCommandRequest | null, page: boolean) 
   const commandKey = command ? JSON.stringify(command) : "closed";
 
   useEffect(() => {
-    if (!command || page) {
+    if (commandKey === "closed" || page) {
       return undefined;
     }
 

@@ -7,6 +7,26 @@ type DesktopStateInput = Pick<
   "activeCommand" | "readerOpenKey" | "onSettingsOpenChange" | "onTotpOpenChange" | "onReaderClose" | "onReaderEmptyClick" | "onOpenCommand" | "initialWindow"
 >;
 
+/**
+ * The window manager's DOM and bookkeeping refs. They stay apart from `desktop`, which views read while
+ * rendering; each view receives only the ref it attaches.
+ */
+export function useDesktopRefs() {
+  return {
+    desktopRef: useRef<HTMLDivElement>(null),
+    appleButtonRef: useRef<HTMLButtonElement>(null),
+    appleMenuRef: useRef<HTMLDivElement>(null),
+    finderRef: useRef<HTMLElement>(null),
+    settingsRef: useRef<HTMLElement>(null),
+    readerRef: useRef<HTMLElement>(null),
+    readerMountedRef: useRef(false),
+    totpRef: useRef<HTMLElement>(null),
+    focusPulseTimeoutRef: useRef<number | null>(null),
+  };
+}
+
+export type DesktopRefs = ReturnType<typeof useDesktopRefs>;
+
 /** Every piece of window-manager state in one place; actions and views receive it as `desktop`. */
 export function useDesktopState({
   activeCommand = "finder",
@@ -18,15 +38,6 @@ export function useDesktopState({
   onOpenCommand,
   initialWindow = "none",
 }: DesktopStateInput) {
-  const desktopRef = useRef<HTMLDivElement>(null);
-  const appleButtonRef = useRef<HTMLButtonElement>(null);
-  const appleMenuRef = useRef<HTMLDivElement>(null);
-  const finderRef = useRef<HTMLElement>(null);
-  const settingsRef = useRef<HTMLElement>(null);
-  const readerRef = useRef<HTMLElement>(null);
-  const readerMountedRef = useRef(false);
-  const totpRef = useRef<HTMLElement>(null);
-  const focusPulseTimeoutRef = useRef<number | null>(null);
   const [appleMenuOpen, setAppleMenuOpen] = useState(false);
   const [activeWindow, setActiveWindow] = useState<MacDesktopWindow | null>(initialWindow === "none" ? null : initialWindow);
   const [windowOrder, setWindowOrder] = useState<MacDesktopWindow[]>(initialWindow === "none" ? [] : [initialWindow]);
@@ -62,15 +73,6 @@ export function useDesktopState({
         : "Lumiere Explorer";
 
   return {
-    desktopRef,
-    appleButtonRef,
-    appleMenuRef,
-    finderRef,
-    settingsRef,
-    readerRef,
-    readerMountedRef,
-    totpRef,
-    focusPulseTimeoutRef,
     appleMenuOpen,
     activeWindow,
     windowOrder,
@@ -130,3 +132,6 @@ export function useDesktopState({
 }
 
 export type DesktopState = ReturnType<typeof useDesktopState>;
+
+/** What the window-manager actions work on: the state plus the refs. */
+export type DesktopContext = DesktopState & DesktopRefs;

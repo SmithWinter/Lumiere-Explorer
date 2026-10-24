@@ -34,5 +34,5 @@ export function usePreviewSources(upload: UploadState) {
       }
     });
     return () => { cancelled = true; };
-  }, [previewFile, previewOpen]);
+  }, [previewFile, previewOpen, setMarkdownPreview, setPreviewLoading]);
 }

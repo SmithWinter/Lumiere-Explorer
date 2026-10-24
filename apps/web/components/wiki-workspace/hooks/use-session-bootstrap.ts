@@ -64,7 +64,7 @@ export function useSessionBootstrap({
       cancelled = true;
       requestController.abort();
     };
-  }, [returnToLogin]);
+  }, [returnToLogin, setAuthStatus, setSession]);
 
   useEffect(() => {
     if (authStatus !== "ready") {

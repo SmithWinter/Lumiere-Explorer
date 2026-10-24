@@ -2,16 +2,19 @@ import { AppleLogo, SignOut } from "@phosphor-icons/react";
 
 import type { WikiUser } from "@/lib/wiki-types";
 import { formatDesktopDateTime } from "../hooks/use-desktop-clock";
+import type { RefObject } from "react";
+
 import type { DesktopState } from "../hooks/use-desktop-state";
 
 type DesktopMenubarProps = {
   desktop: DesktopState;
+  appleButtonRef: RefObject<HTMLButtonElement | null>;
   session: WikiUser;
   now: Date | null;
 };
 
-export function DesktopMenubar({ desktop, session, now }: DesktopMenubarProps) {
-  const { appleButtonRef, appleMenuOpen, setAppleMenuOpen, activeAppLabel } = desktop;
+export function DesktopMenubar({ desktop, appleButtonRef, session, now }: DesktopMenubarProps) {
+  const { appleMenuOpen, setAppleMenuOpen, activeAppLabel } = desktop;
   return (
     <header className="mac-desktop-menubar">
       <div className="mac-desktop-menubar-left">
@@ -45,17 +48,18 @@ export function DesktopMenubar({ desktop, session, now }: DesktopMenubarProps) {
 
 type AppleMenuProps = {
   desktop: DesktopState;
+  menuRef: RefObject<HTMLDivElement | null>;
   onLogout: () => void;
 };
 
-export function AppleMenu({ desktop, onLogout }: AppleMenuProps) {
-  const { appleMenuRef, appleMenuOpen } = desktop;
+export function AppleMenu({ desktop, menuRef, onLogout }: AppleMenuProps) {
+  const { appleMenuOpen } = desktop;
   if (!appleMenuOpen) {
     return null;
   }
 
   return (
-    <div ref={appleMenuRef} className="mac-desktop-apple-menu" role="menu" aria-label="Menu Apple">
+    <div ref={menuRef} className="mac-desktop-apple-menu" role="menu" aria-label="Menu Apple">
       <button className="mac-desktop-menu-logout" type="button" role="menuitem" onClick={onLogout}>
         <SignOut size={17} weight="duotone" aria-hidden="true" />
         Đăng xuất

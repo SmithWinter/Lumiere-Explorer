@@ -1,16 +1,17 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject } from "react";
 
 import type { DesktopState } from "../hooks/use-desktop-state";
 import type { DesktopActions } from "../hooks/use-desktop-actions";
 
 type SettingsWindowProps = {
   desktop: DesktopState;
+  windowRef: RefObject<HTMLElement | null>;
   actions: DesktopActions;
   settings: ReactNode;
 };
 
-export function SettingsWindow({ desktop, actions, settings }: SettingsWindowProps) {
-  const { settingsRef, settingsMounted, settingsPhase, settingsMinimized, settingsMaximized, settingsFocused } = desktop;
+export function SettingsWindow({ desktop, windowRef, actions, settings }: SettingsWindowProps) {
+  const { settingsMounted, settingsPhase, settingsMinimized, settingsMaximized, settingsFocused } = desktop;
   const { windowZIndex, focusWindow, closeWindow, minimizeWindow, toggleMaximizeWindow, handleWindowAnimationEnd } = actions;
   if (!settingsMounted) {
     return null;
@@ -18,7 +19,7 @@ export function SettingsWindow({ desktop, actions, settings }: SettingsWindowPro
 
   return (
     <section
-      ref={settingsRef}
+      ref={windowRef}
       className={`mac-settings-window wiki-liquid-glass-window${settingsFocused ? " is-focused" : ""}${settingsMinimized ? " is-minimized" : ""}${settingsMaximized ? " is-maximized" : ""}${settingsPhase === "opening" ? " is-scale-opening" : settingsPhase === "closing" ? " is-scale-closing" : ""}`}
       style={{ zIndex: windowZIndex("settings") }}
       tabIndex={-1}

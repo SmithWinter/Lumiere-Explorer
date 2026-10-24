@@ -8,7 +8,8 @@ type UseDirectorySummaryOptions = {
   selectedCategoryId: string | null;
   normalizedQuery: string;
   searchResults: WikiSearchResult[];
-  searchQuery: { data?: { total: number } };
+  /** Server-side match count; undefined until the first page answers. */
+  searchTotal: number | undefined;
 };
 
 /** The "N files · M folders" line shown above the directory, or the search result count. */
@@ -17,7 +18,7 @@ export function useDirectorySummary({
   selectedCategoryId,
   normalizedQuery,
   searchResults,
-  searchQuery,
+  searchTotal,
 }: UseDirectorySummaryOptions) {
   const visibleUploadedFlows = useMemo(() => {
     if (!data) {
@@ -34,9 +35,9 @@ export function useDirectorySummary({
 
   const searchFlowCount = searchResults.filter((result) => result.kind === "flow").length;
   const searchDocumentCount = searchResults.filter((result) => result.kind === "document").length;
-  const searchTotal = searchQuery.data?.total ?? searchResults.length;
+  const matchCount = searchTotal ?? searchResults.length;
   const directorySummary = normalizedQuery
-    ? `${searchTotal} kết quả theo tên tệp · ${searchFlowCount + searchDocumentCount} tệp`
+    ? `${matchCount} kết quả theo tên tệp · ${searchFlowCount + searchDocumentCount} tệp`
     : `${visibleUploadedFlows.length + visibleDocuments.length} tệp · ${data?.categories.length ?? 0} thư mục`;
 
   return directorySummary;

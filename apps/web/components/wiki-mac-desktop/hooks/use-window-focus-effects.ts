@@ -1,16 +1,16 @@
 import { useEffect } from "react";
 
-import type { DesktopState } from "./use-desktop-state";
+import type { DesktopRefs, DesktopState } from "./use-desktop-state";
 
 /** Cancels the focus pulse timer on unmount and moves DOM focus to the active window. */
-export function useWindowFocusEffects(desktop: DesktopState) {
-  const { finderRef, settingsRef, readerRef, totpRef, focusPulseTimeoutRef, activeWindow } = desktop;
+export function useWindowFocusEffects({ activeWindow }: DesktopState, refs: DesktopRefs) {
+  const { finderRef, settingsRef, readerRef, totpRef, focusPulseTimeoutRef } = refs;
 
   useEffect(() => () => {
     if (focusPulseTimeoutRef.current !== null) {
       window.clearTimeout(focusPulseTimeoutRef.current);
     }
-  }, []);
+  }, [focusPulseTimeoutRef]);
 
   useEffect(() => {
     if (!activeWindow) {
@@ -25,5 +25,5 @@ export function useWindowFocusEffects(desktop: DesktopState) {
           ? totpRef
           : readerRef;
     activeRef.current?.focus({ preventScroll: true });
-  }, [activeWindow]);
+  }, [activeWindow, finderRef, readerRef, settingsRef, totpRef]);
 }

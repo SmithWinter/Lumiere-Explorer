@@ -47,7 +47,7 @@ export function useReturnToLogin({
     if (message) {
       showWikiToast(message, tone);
     }
-  }, [queryClient, resetOtp, resetWorkspaceState]);
+  }, [queryClient, resetOtp, resetWorkspaceState, setAdminCommand, setConfirmRequest, setHasTrashItems, setReaderTarget, setSession, setSettingsOpen]);
 }
 
 type UseLogoutOptions = {

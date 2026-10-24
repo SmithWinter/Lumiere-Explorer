@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { BACKUP_PASSWORD_MIN_LENGTH } from "@/lib/wiki-validation";
 import type { WikiApiData } from "@/lib/wiki-types";
@@ -25,9 +25,12 @@ export function useBackupExportForm({ data, onClose, onExport }: UseBackupExport
   const previewFileName = `${previewBaseName}.tar.gz${usePassword ? ".enc" : ""}`;
   const visibleContentRows = contentRows.slice(0, visibleRowCount);
 
-  useEffect(() => {
+  // New workspace data starts the list from its first page again.
+  const [pagedContentRows, setPagedContentRows] = useState(contentRows);
+  if (pagedContentRows !== contentRows) {
+    setPagedContentRows(contentRows);
     setVisibleRowCount(BACKUP_CONTENT_PAGE_SIZE);
-  }, [contentRows]);
+  }
 
   const goToDetails = () => {
     setError(null);

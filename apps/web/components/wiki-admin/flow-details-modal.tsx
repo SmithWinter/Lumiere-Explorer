@@ -21,6 +21,7 @@ import { apiUrl } from "@/lib/wiki-api";
 import { categoryLabel, getCategoryPath, LUMIERE_ROOT_CATEGORY_LABEL } from "@/lib/wiki-formatters";
 import type { UploadedFlow, WikiCategory } from "@/lib/wiki-types";
 import type { UploadProgress } from "@/lib/wiki-upload";
+import { usePortalTarget } from "@/lib/wiki-portal-target";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 
 export type FlowDetailsUpdate = {
@@ -63,7 +64,7 @@ export function FlowDetailsModal({
   const closeTimerRef = useRef<number | null>(null);
   const isClosingRef = useRef(false);
   const [isClosing, setIsClosing] = useState(false);
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const portalTarget = usePortalTarget();
   const [title, setTitle] = useState(flow.title);
   const [categoryId, setCategoryId] = useState(flow.categoryId);
   const clearSelection = useWikiWorkspaceStore((state) => state.clearSelection);
@@ -81,10 +82,14 @@ export function FlowDetailsModal({
     ? `${apiUrl(`/wiki/flows/${encodeURIComponent(flow.id)}/view`)}?revision=${encodeURIComponent(previewRevision)}`
     : undefined;
 
-  useEffect(() => {
+  // Another file, or details saved elsewhere, restarts the form; adjusted while rendering, not in an effect.
+  const flowKey = `${flow.id}\u0000${flow.title}\u0000${flow.categoryId ?? ""}`;
+  const [formFlowKey, setFormFlowKey] = useState(flowKey);
+  if (formFlowKey !== flowKey) {
+    setFormFlowKey(flowKey);
     setTitle(flow.title);
     setCategoryId(flow.categoryId);
-  }, [flow.id, flow.title, flow.categoryId]);
+  }
 
   const handleDetailsSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -104,10 +109,6 @@ export function FlowDetailsModal({
       onClose();
     }, prefersReducedMotion ? 0 : FLOW_MODAL_CLOSE_DURATION_MS);
   }, [onClose]);
-
-  useEffect(() => {
-    setPortalTarget(document.body);
-  }, []);
 
   useEffect(() => {
     clearSelection();

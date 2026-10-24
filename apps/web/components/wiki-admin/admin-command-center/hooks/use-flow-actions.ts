@@ -29,8 +29,13 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
   const cancelReplacementTransfer = useCallback(() => replacementControllerRef.current?.abort(), []);
   useEffect(() => cancelReplacementTransfer, [cancelReplacementTransfer]);
 
-  useEffect(() => {
+  // Selecting another file drops a replacement picked for the previous one.
+  const [replacementFlowId, setReplacementFlowId] = useState(selectedFlowId);
+  if (replacementFlowId !== selectedFlowId) {
+    setReplacementFlowId(selectedFlowId);
     setReplacementFile(null);
+  }
+  useEffect(() => {
     if (replacementInputRef.current) {
       replacementInputRef.current.value = "";
     }

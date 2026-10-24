@@ -28,9 +28,18 @@ export function useDirectoryView({
     ? categories.find((category) => category.id === selectedCategoryId) ?? null
     : null;
   const currentPath = getCategoryPath(categories, selectedCategoryId);
-  const currentFolders = query ? [] : childrenMap.get(selectedCategoryId) ?? [];
-  const currentFlows = query ? [] : flowsByCategory.get(selectedCategoryId) ?? [];
-  const currentDocuments = query ? [] : documentsByCategory.get(selectedCategoryId) ?? [];
+  const currentFolders = useMemo(
+    () => query ? [] : childrenMap.get(selectedCategoryId) ?? [],
+    [childrenMap, query, selectedCategoryId],
+  );
+  const currentFlows = useMemo(
+    () => query ? [] : flowsByCategory.get(selectedCategoryId) ?? [],
+    [flowsByCategory, query, selectedCategoryId],
+  );
+  const currentDocuments = useMemo(
+    () => query ? [] : documentsByCategory.get(selectedCategoryId) ?? [],
+    [documentsByCategory, query, selectedCategoryId],
+  );
   const isDirectoryEmpty = !query
     && currentFlows.length === 0
     && currentDocuments.length === 0

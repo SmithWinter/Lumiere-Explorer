@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle, SpinnerGap, WarningCircle } from "@phosphor-icons/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { AdminCommandModal } from "@/components/wiki-admin/admin-command-modal";
 
@@ -24,9 +24,12 @@ export function WikiConfirmModal({ request, onCancel }: WikiConfirmModalProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const tone = request?.tone ?? "danger";
 
-  useEffect(() => {
+  // A new request starts unconfirmed; adjusted while rendering so the old spinner never shows on it.
+  const [confirmingRequest, setConfirmingRequest] = useState(request);
+  if (confirmingRequest !== request) {
+    setConfirmingRequest(request);
     setIsConfirming(false);
-  }, [request]);
+  }
 
   const handleConfirm = async () => {
     if (!request || isConfirming) {

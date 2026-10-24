@@ -1,17 +1,18 @@
 import { FolderOpen, Trash } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject } from "react";
 
 import type { DesktopState } from "../hooks/use-desktop-state";
 import type { DesktopActions } from "../hooks/use-desktop-actions";
 
 type FinderWindowProps = {
   desktop: DesktopState;
+  windowRef: RefObject<HTMLElement | null>;
   actions: DesktopActions;
   children: ReactNode;
 };
 
-export function FinderWindow({ desktop, actions, children }: FinderWindowProps) {
-  const { finderRef, activeWindow, finderMounted, finderPhase, finderMinimized, finderMaximized, readerMounted, readerMinimized, finderFocused, activeCommand, finderLabel } = desktop;
+export function FinderWindow({ desktop, windowRef, actions, children }: FinderWindowProps) {
+  const { activeWindow, finderMounted, finderPhase, finderMinimized, finderMaximized, readerMounted, readerMinimized, finderFocused, activeCommand, finderLabel } = desktop;
   const { windowZIndex, focusWindow, closeWindow, minimizeWindow, toggleMaximizeWindow, handleWindowAnimationEnd } = actions;
   if (!finderMounted) {
     return null;
@@ -19,7 +20,7 @@ export function FinderWindow({ desktop, actions, children }: FinderWindowProps) 
 
   return (
     <section
-      ref={finderRef}
+      ref={windowRef}
       className={`mac-finder-window wiki-liquid-glass-window${finderFocused ? " is-focused" : ""}${readerMounted && activeWindow === "reader" && !readerMinimized ? " is-reader-background" : ""}${finderMinimized ? " is-minimized" : ""}${finderMaximized ? " is-maximized" : ""}${finderPhase === "opening" ? " is-scale-opening" : finderPhase === "closing" ? " is-scale-closing" : ""}`}
       style={{ zIndex: windowZIndex("finder") }}
       data-finder-mode={activeCommand}

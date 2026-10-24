@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 
-import type { DesktopState } from "./use-desktop-state";
+import type { DesktopRefs, DesktopState } from "./use-desktop-state";
 
 /** Focuses the first Apple menu item and closes the menu on outside click or Escape. */
-export function useAppleMenuDismiss(desktop: DesktopState) {
-  const { appleButtonRef, appleMenuRef, appleMenuOpen, setAppleMenuOpen } = desktop;
+export function useAppleMenuDismiss(desktop: DesktopState, { appleButtonRef, appleMenuRef }: DesktopRefs) {
+  const { appleMenuOpen, setAppleMenuOpen } = desktop;
 
   useEffect(() => {
     if (!appleMenuOpen) {
@@ -36,5 +36,5 @@ export function useAppleMenuDismiss(desktop: DesktopState) {
       document.removeEventListener("pointerdown", closeFromOutside);
       document.removeEventListener("keydown", closeFromKeyboard);
     };
-  }, [appleMenuOpen]);
+  }, [appleButtonRef, appleMenuOpen, appleMenuRef, setAppleMenuOpen]);
 }

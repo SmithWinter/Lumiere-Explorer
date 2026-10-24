@@ -1,16 +1,17 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject } from "react";
 
 import type { DesktopState } from "../hooks/use-desktop-state";
 import type { DesktopActions } from "../hooks/use-desktop-actions";
 
 type TotpWindowProps = {
   desktop: DesktopState;
+  windowRef: RefObject<HTMLElement | null>;
   actions: DesktopActions;
   totp: ReactNode;
 };
 
-export function TotpWindow({ desktop, actions, totp }: TotpWindowProps) {
-  const { totpRef, totpMounted, totpPhase, totpMinimized, totpMaximized, totpFocused } = desktop;
+export function TotpWindow({ desktop, windowRef, actions, totp }: TotpWindowProps) {
+  const { totpMounted, totpPhase, totpMinimized, totpMaximized, totpFocused } = desktop;
   const { windowZIndex, focusWindow, closeTotp, minimizeWindow, toggleMaximizeWindow, handleTotpAnimationEnd } = actions;
   if (!totpMounted) {
     return null;
@@ -18,7 +19,7 @@ export function TotpWindow({ desktop, actions, totp }: TotpWindowProps) {
 
   return (
     <section
-      ref={totpRef}
+      ref={windowRef}
       className={`mac-totp-window wiki-liquid-glass-window${totpFocused ? " is-focused" : ""}${totpMinimized ? " is-minimized" : ""}${totpMaximized ? " is-maximized" : ""}${totpPhase === "opening" ? " is-scale-opening" : totpPhase === "closing" ? " is-scale-closing" : ""}`}
       style={{ zIndex: windowZIndex("totp") }}
       tabIndex={-1}

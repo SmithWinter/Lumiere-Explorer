@@ -1,13 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import type { DesktopActions } from "./use-desktop-actions";
-import type { DesktopState } from "./use-desktop-state";
+import type { DesktopRefs, DesktopState } from "./use-desktop-state";
 
 /** Opens, refocuses or closes the reader window as the file chosen in Finder changes. */
-export function useReaderWindowSync(desktop: DesktopState, { focusWindow }: Pick<DesktopActions, "focusWindow">) {
-  const { readerMountedRef, setReaderMounted, setReaderPhase, setReaderMinimized, readerOpenKey } = desktop;
+export function useReaderWindowSync(
+  desktop: DesktopState,
+  { readerMountedRef }: DesktopRefs,
+  { focusWindow }: Pick<DesktopActions, "focusWindow">,
+) {
+  const { setReaderMounted, setReaderPhase, setReaderMinimized, readerOpenKey } = desktop;
 
-  useEffect(() => {
+  // Runs only when the chosen file changes; `focusWindow` is rebuilt on every render.
+  const syncReader = useEffectEvent((readerOpenKey: string | null) => {
     if (!readerOpenKey) {
       if (readerMountedRef.current) {
         setReaderMinimized(false);
@@ -27,5 +32,9 @@ export function useReaderWindowSync(desktop: DesktopState, { focusWindow }: Pick
       setReaderPhase((phase) => phase === "closing" ? "open" : phase);
       focusWindow("reader", false);
     }
+  });
+
+  useEffect(() => {
+    syncReader(readerOpenKey);
   }, [readerOpenKey]);
 }

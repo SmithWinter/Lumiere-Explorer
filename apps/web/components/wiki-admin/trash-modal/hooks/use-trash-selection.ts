@@ -5,7 +5,7 @@ import type { TrashRow, TrashTreeNode } from "../types";
 
 /** The search box and the checkboxes of the Trash view. */
 export function useTrashSelection(currentTrashNodes: TrashTreeNode[]) {
-  const [trashQuery, setTrashQuery] = useState("");
+  const [trashQuery, setTrashQueryValue] = useState("");
   const [selectedTrashKeys, setSelectedTrashKeys] = useState<Set<string>>(new Set());
   const selectAllRef = useRef<HTMLInputElement>(null);
 
@@ -32,12 +32,16 @@ export function useTrashSelection(currentTrashNodes: TrashTreeNode[]) {
   const allVisibleTrashSelected = visibleTrashNodes.length > 0 && selectedTrashCount === visibleTrashNodes.length;
   const someVisibleTrashSelected = selectedTrashCount > 0 && !allVisibleTrashSelected;
 
-  useEffect(() => {
-    setSelectedTrashKeys((current) => {
-      const next = new Set([...current].filter((key) => currentTrashNodeKeys.has(key)));
-      return next.size === current.size ? current : next;
-    });
-  }, [currentTrashNodeKeys]);
+  // Drop selected items that left the current folder (navigation, restore, purge) while rendering, so the
+  // stale selection never reaches the screen.
+  const [selectionNodeKeys, setSelectionNodeKeys] = useState(currentTrashNodeKeys);
+  if (selectionNodeKeys !== currentTrashNodeKeys) {
+    setSelectionNodeKeys(currentTrashNodeKeys);
+    const kept = new Set([...selectedTrashKeys].filter((key) => currentTrashNodeKeys.has(key)));
+    if (kept.size !== selectedTrashKeys.size) {
+      setSelectedTrashKeys(kept);
+    }
+  }
 
   useEffect(() => {
     if (selectAllRef.current) {
@@ -45,9 +49,11 @@ export function useTrashSelection(currentTrashNodes: TrashTreeNode[]) {
     }
   }, [someVisibleTrashSelected]);
 
-  useEffect(() => {
+  /** A new search starts with nothing selected. */
+  const setTrashQuery = (value: string) => {
+    setTrashQueryValue(value);
     setSelectedTrashKeys(new Set());
-  }, [trashQuery]);
+  };
 
   const toggleTrashSelection = (row: TrashRow) => {
     setSelectedTrashKeys((current) => {

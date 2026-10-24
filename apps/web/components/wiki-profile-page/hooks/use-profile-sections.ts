@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { WikiAdminCommandRequest } from "@/components/wiki-admin/admin-command-center";
 import { adminActions } from "../lib/profile-helpers";
@@ -25,11 +25,16 @@ export function useProfileSections({ adminCommand, onAdminCommand, onAdminComman
     ? adminActions.find((action) => action.command.type === activeProfileCommand.type) ?? null
     : null;
 
-  useEffect(() => {
-    if (activeProfileCommand) {
-      setSelectedSection(activeProfileCommand.type);
+  // An admin command opened from elsewhere (a deep link, the Dock) shows its section; adjusted while
+  // rendering so the previous section never paints first.
+  const activeCommandType = activeProfileCommand?.type ?? null;
+  const [syncedCommandType, setSyncedCommandType] = useState(activeCommandType);
+  if (syncedCommandType !== activeCommandType) {
+    setSyncedCommandType(activeCommandType);
+    if (activeCommandType) {
+      setSelectedSection(activeCommandType);
     }
-  }, [activeProfileCommand?.type]);
+  }
 
   const selectAdminCommand = (command: ProfileAdminCommand) => {
     setSelectedSection(command.type);

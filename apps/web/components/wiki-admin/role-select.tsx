@@ -28,14 +28,13 @@ export function RoleSelect({ value, onChange, disabled, ariaLabel = "Chọn vai 
   const rootRef = useRef<HTMLDivElement>(null);
   const selectedRole = roleOptions.find((option) => option.value === value) ?? roleOptions[0];
 
+  // Disabling the select closes its menu, so it does not reopen by itself once enabled again.
+  if (disabled && open) {
+    setOpen(false);
+  }
+
   useEffect(() => {
-    if (disabled) {
-      if (open) {
-        setOpen(false);
-      }
-      return undefined;
-    }
-    if (!open) {
+    if (disabled || !open) {
       return undefined;
     }
 

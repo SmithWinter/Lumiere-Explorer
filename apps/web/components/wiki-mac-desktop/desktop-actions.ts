@@ -1,15 +1,15 @@
 import type { AnimationEvent as ReactAnimationEvent } from "react";
 
-import type { DesktopState } from "./hooks/use-desktop-state";
+import type { DesktopContext } from "./hooks/use-desktop-state";
 import type { MacDesktopWindow, MacDesktopPrimaryWindow } from "./types";
 
-export function windowZIndex(desktop: DesktopState, windowId: MacDesktopWindow) {
+export function windowZIndex(desktop: DesktopContext, windowId: MacDesktopWindow) {
   const { windowOrder } = desktop;
   const orderIndex = windowOrder.indexOf(windowId);
   return 10 + (orderIndex < 0 ? 0 : orderIndex);
 }
 
-export function visibleWindowAfter(desktop: DesktopState, excludedWindow: MacDesktopWindow) {
+export function visibleWindowAfter(desktop: DesktopContext, excludedWindow: MacDesktopWindow) {
   const { windowOrder, finderMounted, finderPhase, finderMinimized, settingsMounted, settingsPhase, settingsMinimized, readerMounted, readerPhase, readerMinimized, totpMounted, totpPhase, totpMinimized } = desktop;
   const isVisible = (windowId: MacDesktopWindow) => {
     if (windowId === excludedWindow) {
@@ -30,7 +30,7 @@ export function visibleWindowAfter(desktop: DesktopState, excludedWindow: MacDes
   return [...windowOrder].reverse().find(isVisible) ?? null;
 }
 
-export function pulseWindowFocus(desktop: DesktopState, windowId: MacDesktopWindow) {
+export function pulseWindowFocus(desktop: DesktopContext, windowId: MacDesktopWindow) {
   const { focusPulseTimeoutRef, setFinderFocused, setSettingsFocused, setReaderFocused, setTotpFocused } = desktop;
   setFinderFocused(windowId === "finder");
   setSettingsFocused(windowId === "settings");
@@ -48,7 +48,7 @@ export function pulseWindowFocus(desktop: DesktopState, windowId: MacDesktopWind
   }, 520);
 }
 
-export function focusWindow(desktop: DesktopState, windowId: MacDesktopWindow, pulse = true) {
+export function focusWindow(desktop: DesktopContext, windowId: MacDesktopWindow, pulse = true) {
   const { setActiveWindow, setWindowOrder } = desktop;
   setWindowOrder((order) => [...order.filter((candidate) => candidate !== windowId), windowId]);
   setActiveWindow(windowId);
@@ -57,7 +57,7 @@ export function focusWindow(desktop: DesktopState, windowId: MacDesktopWindow, p
   }
 }
 
-export function openWindow(desktop: DesktopState, nextWindow: MacDesktopPrimaryWindow) {
+export function openWindow(desktop: DesktopContext, nextWindow: MacDesktopPrimaryWindow) {
   const { finderMounted, finderPhase, settingsMounted, settingsPhase, setAppleMenuOpen, setFinderMounted, setFinderPhase, setFinderMinimized, setSettingsMounted, setSettingsPhase, setSettingsMinimized, onSettingsOpenChange } = desktop;
   setAppleMenuOpen(false);
   if (nextWindow === "finder") {
@@ -81,11 +81,11 @@ export function openWindow(desktop: DesktopState, nextWindow: MacDesktopPrimaryW
   focusWindow(desktop, nextWindow);
 }
 
-export const openFinder = (desktop: DesktopState) => openWindow(desktop, "finder");
+export const openFinder = (desktop: DesktopContext) => openWindow(desktop, "finder");
 
-export const openSettings = (desktop: DesktopState) => openWindow(desktop, "settings");
+export const openSettings = (desktop: DesktopContext) => openWindow(desktop, "settings");
 
-export function openTotp(desktop: DesktopState) {
+export function openTotp(desktop: DesktopContext) {
   const { totpMounted, totpPhase, setAppleMenuOpen, setTotpMounted, setTotpPhase, setTotpMinimized, onTotpOpenChange } = desktop;
   setAppleMenuOpen(false);
   setTotpMinimized(false);
@@ -99,7 +99,7 @@ export function openTotp(desktop: DesktopState) {
   onTotpOpenChange?.(true);
 }
 
-export function closeWindow(desktop: DesktopState, windowId: MacDesktopPrimaryWindow) {
+export function closeWindow(desktop: DesktopContext, windowId: MacDesktopPrimaryWindow) {
   const { activeWindow, finderMounted, finderPhase, settingsMounted, settingsPhase, setActiveWindow, setFinderPhase, setFinderMinimized, setSettingsPhase, setSettingsMinimized, onSettingsOpenChange } = desktop;
   if (windowId === "finder") {
     if (!finderMounted || finderPhase === "closing") {
@@ -125,7 +125,7 @@ export function closeWindow(desktop: DesktopState, windowId: MacDesktopPrimaryWi
   }
 }
 
-export function closeReader(desktop: DesktopState) {
+export function closeReader(desktop: DesktopContext) {
   const { activeWindow, readerMounted, readerPhase, setActiveWindow, setReaderPhase, setReaderMinimized, setReaderFocused } = desktop;
   if (!readerMounted || readerPhase === "closing") {
     return;
@@ -143,7 +143,7 @@ export function closeReader(desktop: DesktopState) {
   }
 }
 
-export function closeTotp(desktop: DesktopState) {
+export function closeTotp(desktop: DesktopContext) {
   const { activeWindow, totpMounted, totpPhase, setActiveWindow, setTotpPhase, setTotpMinimized, setTotpFocused } = desktop;
   if (!totpMounted || totpPhase === "closing") {
     return;
@@ -160,7 +160,7 @@ export function closeTotp(desktop: DesktopState) {
   }
 }
 
-export function minimizeWindow(desktop: DesktopState, windowId: MacDesktopWindow) {
+export function minimizeWindow(desktop: DesktopContext, windowId: MacDesktopWindow) {
   const { activeWindow, finderMounted, finderPhase, settingsMounted, settingsPhase, readerMounted, readerPhase, totpMounted, totpPhase, setActiveWindow, setFinderPhase, setFinderMinimized, setSettingsPhase, setSettingsMinimized, setReaderPhase, setReaderMinimized, setTotpPhase, setTotpMinimized } = desktop;
   if (windowId === "finder") {
     if (!finderMounted || finderPhase === "closing") {
@@ -197,7 +197,7 @@ export function minimizeWindow(desktop: DesktopState, windowId: MacDesktopWindow
   }
 }
 
-export function toggleMaximizeWindow(desktop: DesktopState, windowId: MacDesktopWindow) {
+export function toggleMaximizeWindow(desktop: DesktopContext, windowId: MacDesktopWindow) {
   const { finderMounted, finderPhase, settingsMounted, settingsPhase, readerMounted, readerPhase, totpMounted, totpPhase, setFinderMaximized, setSettingsMaximized, setReaderMaximized, setTotpMaximized } = desktop;
   if (windowId === "finder") {
     if (!finderMounted || finderPhase === "closing") {
@@ -223,7 +223,7 @@ export function toggleMaximizeWindow(desktop: DesktopState, windowId: MacDesktop
   focusWindow(desktop, windowId);
 }
 
-export function focusReader(desktop: DesktopState) {
+export function focusReader(desktop: DesktopContext) {
   const { readerRef, readerMounted, readerPhase, setAppleMenuOpen, setReaderPhase, setReaderMinimized, readerOpenKey, onReaderEmptyClick, onOpenCommand } = desktop;
   if (!readerMounted || !readerOpenKey) {
     setAppleMenuOpen(false);
@@ -242,7 +242,7 @@ export function focusReader(desktop: DesktopState) {
   readerRef.current?.focus({ preventScroll: true });
 }
 
-export function handleWindowAnimationEnd(desktop: DesktopState, windowId: MacDesktopPrimaryWindow, event: ReactAnimationEvent<HTMLElement>) {
+export function handleWindowAnimationEnd(desktop: DesktopContext, windowId: MacDesktopPrimaryWindow, event: ReactAnimationEvent<HTMLElement>) {
   const { activeWindow, finderPhase, settingsPhase, setActiveWindow, setFinderMounted, setFinderPhase, setSettingsMounted, setSettingsPhase } = desktop;
   if (event.target !== event.currentTarget) {
     return;
@@ -282,7 +282,7 @@ export function handleWindowAnimationEnd(desktop: DesktopState, windowId: MacDes
   }
 }
 
-export function handleReaderAnimationEnd(desktop: DesktopState, event: ReactAnimationEvent<HTMLElement>) {
+export function handleReaderAnimationEnd(desktop: DesktopContext, event: ReactAnimationEvent<HTMLElement>) {
   const { readerMountedRef, activeWindow, readerPhase, setActiveWindow, setReaderMounted, setReaderPhase, setReaderMinimized, onReaderClose } = desktop;
   if (event.target !== event.currentTarget) {
     return;
@@ -311,7 +311,7 @@ export function handleReaderAnimationEnd(desktop: DesktopState, event: ReactAnim
   }
 }
 
-export function handleTotpAnimationEnd(desktop: DesktopState, event: ReactAnimationEvent<HTMLElement>) {
+export function handleTotpAnimationEnd(desktop: DesktopContext, event: ReactAnimationEvent<HTMLElement>) {
   const { activeWindow, totpPhase, setActiveWindow, setTotpMounted, setTotpPhase, setTotpMinimized, onTotpOpenChange } = desktop;
   if (event.target !== event.currentTarget) {
     return;
