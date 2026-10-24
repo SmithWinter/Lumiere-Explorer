@@ -1,7 +1,10 @@
-import { normalizeWikiErrorMessage } from "@/lib/wiki-errors";
+// Relative import with the .ts extension keeps this file loadable by `node --test` (see test:unit).
+import { normalizeWikiErrorMessage, UNKNOWN_LUMIERE_ERROR_MESSAGE } from "./wiki-errors.ts";
 
-const API_BASE_URL = (process.env.WIKIEXPLORER_NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").replace(/\/$/, "");
+export const API_BASE_URL = (process.env.WIKIEXPLORER_NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api").replace(/\/$/, "");
 export const LUMIERE_API_TIMEOUT_MS = 15_000;
+/** Inspect, create, overwrite, folder-item, backup inspect/restore/prepare: the server may work for minutes on a large file. */
+export const LONG_OPERATION_TIMEOUT_MS = 10 * 60_000;
 
 export function apiUrl(path: string) {
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
@@ -12,7 +15,7 @@ export function formatWorkspaceBackupFileName(date = new Date(), encrypted = fal
   return `lumiere-explorer-${day}-${month}-${year}.tar.gz${encrypted ? ".enc" : ""}`;
 }
 
-type ApiError = {
+export type ApiError = {
   error?: string;
   message?: string | string[];
   code?: string;
@@ -36,9 +39,18 @@ export function isUnauthorizedError(error: unknown): error is ApiRequestError {
   return error instanceof ApiRequestError && error.status === 401;
 }
 
-function apiErrorMessage(payload: ApiError | null | undefined, fallback: string) {
+const STATUS_ERROR_MESSAGES: Record<number, string> = {
+  413: "Tệp vượt quá dung lượng cho phép.",
+  503: "Máy chủ đang bận xử lý các lượt tải lên khác. Vui lòng thử lại sau ít phút.",
+  507: "Máy chủ không đủ dung lượng trống để nhận tệp. Vui lòng liên hệ admin.",
+};
+
+/** Message for a failed response: the server's Vietnamese text when it sent one, else a status-specific text, else the fallback. */
+export function apiErrorMessage(payload: ApiError | null | undefined, fallback: string, status?: number) {
   const message = Array.isArray(payload?.message) ? payload.message.join(" ") : payload?.message;
-  return normalizeWikiErrorMessage(message ?? payload?.error, fallback);
+  const normalized = normalizeWikiErrorMessage(message ?? payload?.error, fallback);
+  const statusMessage = status === undefined ? undefined : STATUS_ERROR_MESSAGES[status];
+  return statusMessage && normalized === UNKNOWN_LUMIERE_ERROR_MESSAGE ? statusMessage : normalized;
 }
 
 async function withApiTimeout<T>(
@@ -89,15 +101,20 @@ async function withApiTimeout<T>(
   }
 }
 
-export async function apiRequest<T>(url: string, init?: RequestInit) {
-  const requestInit = init ?? {};
+export type ApiRequestInit = RequestInit & {
+  /** Overrides the default timeout for requests the server may need minutes to answer. */
+  timeoutMs?: number;
+};
+
+export async function apiRequest<T>(url: string, init?: ApiRequestInit) {
+  const { timeoutMs = LUMIERE_API_TIMEOUT_MS, ...requestInit } = init ?? {};
   return withApiTimeout(url, requestInit, async (response) => {
     const responsePayload = await response.json().catch(() => ({})) as (T & ApiError) | null;
     if (!response.ok) {
-      throw new ApiRequestError(apiErrorMessage(responsePayload, "Không thể hoàn tất request."), response.status, responsePayload?.code, responsePayload);
+      throw new ApiRequestError(apiErrorMessage(responsePayload, "Không thể hoàn tất request.", response.status), response.status, responsePayload?.code, responsePayload);
     }
     return responsePayload as T;
-  }, LUMIERE_API_TIMEOUT_MS);
+  }, timeoutMs);
 }
 
 export async function apiText(url: string, init?: RequestInit) {
@@ -111,7 +128,7 @@ export async function apiText(url: string, init?: RequestInit) {
       } catch {
         payload = null;
       }
-      throw new ApiRequestError(apiErrorMessage(payload, "Không thể đọc nội dung tài liệu."), response.status, payload?.code, payload);
+      throw new ApiRequestError(apiErrorMessage(payload, "Không thể đọc nội dung tài liệu.", response.status), response.status, payload?.code, payload);
     }
     return body;
   }, LUMIERE_API_TIMEOUT_MS);

@@ -8,7 +8,7 @@ type UploadFooterProps = {
 };
 
 export function UploadFooter({ upload, handlers }: UploadFooterProps) {
-  const { file, manifest, isBatchUploading, batchProgress, isBatch, selectedFileError, eligibleCount, busy, destinationLabel, onClose, onSubmit } = upload;
+  const { file, manifest, transfer, isBatchUploading, batchProgress, isBatch, selectedFileError, eligibleCount, busy, destinationLabel, onClose, onSubmit } = upload;
   const { startBatchUpload, submitSingle, resetSelection } = handlers;
 
   return (
@@ -24,7 +24,7 @@ export function UploadFooter({ upload, handlers }: UploadFooterProps) {
           <form onSubmit={(event) => void submitSingle(event)} noValidate>
             <button className="wiki-primary-button" type="submit" disabled={busy || !file || Boolean(selectedFileError)}>
               {busy ? <SpinnerGap className="wiki-spin" size={18} /> : <UploadSimple size={18} weight="duotone" aria-hidden="true" />}
-              {busy ? "Đang lưu..." : "Tải tệp lên"}
+              {transfer ? "Đang tải lên..." : busy ? "Đang lưu..." : "Tải tệp lên"}
             </button>
           </form>
         ) : (

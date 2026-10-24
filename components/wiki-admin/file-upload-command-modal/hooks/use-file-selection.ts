@@ -12,10 +12,11 @@ import type { UploadState } from "./use-upload-state";
 
 /** Choosing, dropping and previewing files and folders. */
 export function useFileSelection(upload: UploadState, inspectArchify: (file: File, openPreview: boolean) => Promise<boolean>) {
-  const { file, manifest, previewLoading, isBatchUploading, setFile, setManifest, setInspection, setPreviewFile, setPreviewOpen, setIsDropActive, setBatchProgress, setBatchError, inspectionRequestRef, workspaceBusy } = upload;
+  const { file, manifest, previewLoading, isBatchUploading, setFile, setManifest, setInspection, setPreviewFile, setPreviewOpen, setIsDropActive, setBatchProgress, setBatchError, inspectionRequestRef, workspaceBusy, discardUpload } = upload;
 
   const chooseSingleFile = useCallback((nextFile: File) => {
     inspectionRequestRef.current += 1;
+    discardUpload();
     setManifest(null);
     setBatchProgress(null);
     setBatchError(null);
@@ -27,7 +28,7 @@ export function useFileSelection(upload: UploadState, inspectArchify: (file: Fil
     } else {
       setInspection(null);
     }
-  }, [inspectArchify]);
+  }, [inspectArchify, discardUpload]);
 
   const appendManifest = useCallback((nextManifest: WikiFolderDropManifest) => {
     const currentManifest = manifest ?? (file ? createWikiFilesDropManifest([file]) : null);
@@ -35,6 +36,7 @@ export function useFileSelection(upload: UploadState, inspectArchify: (file: Fil
       ? appendWikiFilesDropManifest(currentManifest, nextManifest)
       : nextManifest;
     inspectionRequestRef.current += 1;
+    discardUpload();
     setFile(null);
     setInspection(null);
     setPreviewFile(null);
@@ -42,7 +44,7 @@ export function useFileSelection(upload: UploadState, inspectArchify: (file: Fil
     setBatchError(null);
     setBatchProgress(null);
     setManifest(combinedManifest);
-  }, [file, manifest]);
+  }, [file, manifest, discardUpload]);
 
   const chooseFiles = useCallback((files: File[]) => {
     if (files.length === 0) {

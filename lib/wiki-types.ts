@@ -104,7 +104,9 @@ export type FlowUploadInspection = {
   entrypointFile: string;
   archifyTitle: string;
   schemaVersion: number;
-  previewHtml: string;
+  /** Null when the entry page is too large to embed in the preview; see previewTooLarge. */
+  previewHtml: string | null;
+  previewTooLarge?: boolean;
 };
 
 export type WikiUploadConflict = {

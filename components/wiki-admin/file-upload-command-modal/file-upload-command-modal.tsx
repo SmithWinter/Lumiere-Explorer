@@ -28,7 +28,7 @@ export function FileUploadCommandModal(props: FileUploadCommandModalProps) {
   const { chooseFiles, handleDrop, handlePreview } = useFileSelection(upload, inspectArchify);
   const { startBatchUpload } = useBatchUpload(upload);
   const { submitSingle } = useSingleUpload(upload, inspectArchify);
-  const { clearSingleFile, resetSelection } = useSelectionReset(upload);
+  const { clearSingleFile, resetSelection, cancelTransfer } = useSelectionReset(upload);
   const handlers: UploadHandlers = {
     chooseFiles,
     handleDrop,
@@ -37,6 +37,7 @@ export function FileUploadCommandModal(props: FileUploadCommandModalProps) {
     submitSingle,
     clearSingleFile,
     resetSelection,
+    cancelTransfer,
   };
 
   return (
@@ -50,7 +51,7 @@ export function FileUploadCommandModal(props: FileUploadCommandModalProps) {
         closeLabel="Đóng tải tệp lên"
         className="wiki-unified-upload-modal wiki-unified-upload-redesign"
       >
-        {previewOpen ? <UploadPreview upload={upload} /> : (
+        {previewOpen ? <UploadPreview upload={upload} handlers={handlers} /> : (
           <div className="wiki-upload-shell" aria-live="polite" aria-busy={busy}>
             <div className="wiki-upload-context-bar" aria-label="Thư mục đích">
               <div className="wiki-upload-context-main">

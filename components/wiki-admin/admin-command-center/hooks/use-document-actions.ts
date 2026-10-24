@@ -2,9 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { type UnifiedUploadDetails } from "@/components/wiki-admin/file-upload-command-modal";
 import { type DocumentCommandDetails } from "@/components/wiki-admin/document-command-modal";
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { LONG_OPERATION_TIMEOUT_MS, apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
+import { operationBusyMessage, retryWhileOperationBusy } from "@/lib/wiki-operation-busy";
 import { uploadConflictsFromError } from "@/lib/wiki-upload-conflicts";
 import {
   invalidateWikiWorkspaceCache,
@@ -34,16 +35,17 @@ export function useDocumentActions(context: AdminActionContext) {
     dismissWikiToasts();
     setWorkspaceBusy(true);
     try {
-      const formData = new FormData();
-      formData.set("title", title);
-      if (details.categoryId) {
-        formData.set("categoryId", details.categoryId);
-      }
-      if (overwrite) {
-        formData.set("overwrite", "true");
-      }
-      formData.set("file", details.file);
-      const result = await apiRequest<{ document: WikiDocument }>("/wiki/documents", { method: "POST", body: formData });
+      const result = await retryWhileOperationBusy(() => apiRequest<{ document: WikiDocument }>("/wiki/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          uploadId: details.uploadId,
+          ...(details.categoryId ? { categoryId: details.categoryId } : {}),
+          ...(overwrite ? { overwrite: true } : {}),
+        }),
+        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+      }), { onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
       updateWikiWorkspaceQuery(queryClient, (current) => ({
         ...current,
         documents: current.documents.some((item) => item.id === result.document.id)

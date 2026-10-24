@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { type FlowDetailsUpdate } from "@/components/wiki-admin/flow-details-modal";
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { LONG_OPERATION_TIMEOUT_MS, apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
 import { archifyUploadErrorMessage, wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
+import { operationBusyMessage, retryWhileOperationBusy } from "@/lib/wiki-operation-busy";
 import { uploadConflictsFromError } from "@/lib/wiki-upload-conflicts";
+import { forgetUpload, isUploadCancelled, releaseUpload, uploadResumable, type UploadProgress } from "@/lib/wiki-upload";
 import {
   invalidateWikiWorkspaceCache,
   invalidateWikiSearchCache,
@@ -21,6 +23,11 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
   const queryClient = useQueryClient();
   const [replacementFile, setReplacementFile] = useState<File | null>(null);
   const replacementInputRef = useRef<HTMLInputElement>(null);
+  const [replacementTransfer, setReplacementTransfer] = useState<{ fileName: string; progress: UploadProgress } | null>(null);
+  const replacementControllerRef = useRef<AbortController | null>(null);
+
+  const cancelReplacementTransfer = useCallback(() => replacementControllerRef.current?.abort(), []);
+  useEffect(() => cancelReplacementTransfer, [cancelReplacementTransfer]);
 
   useEffect(() => {
     setReplacementFile(null);
@@ -29,20 +36,14 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
     }
   }, [selectedFlowId]);
 
-  const handleInspectFlow = async (file: File): Promise<FlowUploadInspection | null> => {
-    const fileError = flowUploadValidationMessage(file);
-    if (fileError) {
-      showWikiToast(fileError);
-      return null;
-    }
-
-    const formData = new FormData();
-    formData.set("file", file);
+  const handleInspectFlow = async (uploadId: string): Promise<FlowUploadInspection | null> => {
     try {
-      const result = await apiRequest<{ inspection: FlowUploadInspection }>("/wiki/flows/inspect", {
+      const result = await retryWhileOperationBusy(() => apiRequest<{ inspection: FlowUploadInspection }>("/wiki/flows/inspect", {
         method: "POST",
-        body: formData,
-      });
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uploadId }),
+        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+      }), { onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
       return result.inspection;
     } catch (error) {
       if (isUnauthorizedError(error)) {
@@ -66,21 +67,19 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
     }
     dismissWikiToasts();
     setWorkspaceBusy(true);
-    const formData = new FormData();
-    formData.set("title", title);
-    if (details.categoryId) {
-      formData.set("categoryId", details.categoryId);
-    }
-    if (overwrite) {
-      formData.set("overwrite", "true");
-    }
-    formData.set("file", details.file);
 
     try {
-      const result = await apiRequest<{ flow: UploadedFlow }>("/wiki/flows", {
+      const result = await retryWhileOperationBusy(() => apiRequest<{ flow: UploadedFlow }>("/wiki/flows", {
         method: "POST",
-        body: formData,
-      });
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          uploadId: details.uploadId,
+          ...(details.categoryId ? { categoryId: details.categoryId } : {}),
+          ...(overwrite ? { overwrite: true } : {}),
+        }),
+        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+      }), { onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
       updateWikiWorkspaceQuery(queryClient, (current) => ({
         ...current,
         flows: current.flows.some((item) => item.id === result.flow.id)
@@ -115,13 +114,26 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
     const executeUpdate = async () => {
       dismissWikiToasts();
       setWorkspaceBusy(true);
-      const formData = new FormData();
-      formData.set("file", nextFile);
+      const controller = new AbortController();
+      replacementControllerRef.current = controller;
+      let uploadId: string | null = null;
       try {
-        const result = await apiRequest<{ flow: UploadedFlow }>(
+        uploadId = (await uploadResumable(nextFile, {
+          kind: "archify",
+          signal: controller.signal,
+          onProgress: (progress) => setReplacementTransfer({ fileName: nextFile.name, progress }),
+        })).uploadId;
+        setReplacementTransfer(null);
+        const result = await retryWhileOperationBusy(() => apiRequest<{ flow: UploadedFlow }>(
           `/wiki/flows/${encodeURIComponent(flow.id)}`,
-          { method: "PUT", body: formData },
-        );
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ uploadId }),
+            timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+          },
+        ), { signal: controller.signal, onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
+        forgetUpload(uploadId);
         updateWikiWorkspaceQuery(queryClient, (current) => ({
           ...current,
           flows: current.flows.map((item) => item.id === result.flow.id ? result.flow : item),
@@ -134,12 +146,19 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
         }
       showWikiToast(`Đã cập nhật tệp Archify "${result.flow.title}" bằng tệp mới.`, "success");
       } catch (error) {
+        if (uploadId) {
+          await releaseUpload(uploadId);
+        }
         if (isUnauthorizedError(error)) {
           onSessionEnded("Phiên quản trị đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
+        } else if (isUploadCancelled(error)) {
+          showWikiToast("Đã huỷ tải tệp lên.", "info");
         } else {
         showWikiToast(archifyUploadErrorMessage(error, "Không thể cập nhật tệp Archify."));
         }
       } finally {
+        replacementControllerRef.current = null;
+        setReplacementTransfer(null);
         setWorkspaceBusy(false);
       }
     };
@@ -192,5 +211,5 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
     }
   };
 
-  return { replacementFile, setReplacementFile, replacementInputRef, handleInspectFlow, handleSubmitFlow, handleUpdateFlow, handleUpdateFlowDetails };
+  return { replacementFile, setReplacementFile, replacementInputRef, replacementTransfer, cancelReplacementTransfer, handleInspectFlow, handleSubmitFlow, handleUpdateFlow, handleUpdateFlowDetails };
 }

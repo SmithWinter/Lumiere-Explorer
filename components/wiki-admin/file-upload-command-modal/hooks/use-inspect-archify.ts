@@ -1,12 +1,13 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { archifyUploadErrorMessage, ARCHIFY_ZIP_ONLY_MESSAGE } from "@/lib/wiki-errors";
+import { isInvalidUploadFileError, isUploadCancelled } from "@/lib/wiki-upload";
 import { classifyWikiUpload, flowUploadValidationMessage } from "@/lib/wiki-validation";
 import type { UploadState } from "./use-upload-state";
 
 /** Asks the server to inspect an Archify package and shows the result in the preview. */
 export function useInspectArchify(upload: UploadState) {
-  const { file, setInspection, setPreviewFile, setPreviewOpen, setPreviewLoading, inspectionRequestRef, initialFile, onInspect } = upload;
+  const { setInspection, setPreviewFile, setPreviewOpen, setPreviewLoading, inspectionRequestRef, initialFile, onInspect, ensureUploaded, markUploadStale, markUploadRejected } = upload;
 
   const inspectArchify = useCallback(async (nextFile: File, openPreview: boolean) => {
     const requestId = ++inspectionRequestRef.current;
@@ -20,7 +21,11 @@ export function useInspectArchify(upload: UploadState) {
     }
     setPreviewLoading(true);
     try {
-      const result = await onInspect(nextFile);
+      const uploadId = await ensureUploaded(nextFile, "archify");
+      if (requestId !== inspectionRequestRef.current) {
+        return false;
+      }
+      const result = await onInspect(uploadId);
       if (requestId !== inspectionRequestRef.current) {
         return false;
       }
@@ -31,6 +36,14 @@ export function useInspectArchify(upload: UploadState) {
       setInspection({ status: "valid", result });
       return true;
     } catch (error) {
+      if (isUploadCancelled(error)) {
+        return false;
+      }
+      if (isInvalidUploadFileError(error)) {
+        markUploadRejected();
+      } else {
+        markUploadStale();
+      }
       if (requestId === inspectionRequestRef.current) {
         setInspection({ status: "invalid", message: archifyUploadErrorMessage(error, "Không thể kiểm tra gói .archify.") });
       }
@@ -40,13 +53,17 @@ export function useInspectArchify(upload: UploadState) {
         setPreviewLoading(false);
       }
     }
-  }, [onInspect]);
+  }, [onInspect, ensureUploaded, markUploadStale, markUploadRejected]);
+
+  // The callbacks are recreated on every render of the parent; only a new dropped file may start an inspection.
+  const inspectArchifyRef = useRef(inspectArchify);
+  inspectArchifyRef.current = inspectArchify;
 
   useEffect(() => {
     if (initialFile && classifyWikiUpload(initialFile) === "archify") {
-      void inspectArchify(initialFile, false);
+      void inspectArchifyRef.current(initialFile, false);
     }
-  }, [initialFile, inspectArchify]);
+  }, [initialFile]);
 
   return { inspectArchify };
 }

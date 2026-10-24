@@ -42,4 +42,6 @@ export type UploadFlowDetails = {
   title: string;
   categoryId: string | null;
   file: File;
+  /** The finished resumable upload of `file`. */
+  uploadId: string;
 };

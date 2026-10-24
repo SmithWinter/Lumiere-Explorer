@@ -9,11 +9,15 @@ import {
   UploadSimple,
   WarningCircle,
 } from "@phosphor-icons/react";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AdminCommandModal } from "@/components/wiki-admin/admin-command-modal";
-import { ApiRequestError, apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { UploadTransferProgress } from "@/components/wiki-admin/upload-transfer-progress";
+import { ApiRequestError, LONG_OPERATION_TIMEOUT_MS, apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
+import { operationBusyMessage, retryWhileOperationBusy } from "@/lib/wiki-operation-busy";
+import { showWikiToast } from "@/lib/wiki-notifications";
+import { forgetUpload, isUploadCancelled, releaseUpload, uploadResumable, type UploadProgress } from "@/lib/wiki-upload";
 import { backupUploadValidationMessage, BACKUP_PASSWORD_MIN_LENGTH } from "@/lib/wiki-validation";
 import type {
   BackupInspectResponse,
@@ -38,6 +42,67 @@ export function BackupRestoreModal({ currentData, onClose, onSuccess, onUnauthor
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [transfer, setTransfer] = useState<{ fileName: string; progress: UploadProgress } | null>(null);
+  // The upload of the chosen file: kept across a wrong password so the file is sent only once.
+  const uploadRef = useRef<{ file: File; controller: AbortController; uploadId: string | null } | null>(null);
+
+  /** Stops a running transfer, or releases a finished upload nothing used. */
+  const discardUpload = useCallback(() => {
+    const current = uploadRef.current;
+    uploadRef.current = null;
+    setTransfer(null);
+    if (!current) {
+      return;
+    }
+    if (current.uploadId) {
+      void releaseUpload(current.uploadId);
+    } else {
+      current.controller.abort();
+    }
+  }, []);
+
+  useEffect(() => discardUpload, [discardUpload]);
+
+  const uploadBackup = async (candidateFile: File) => {
+    const existing = uploadRef.current;
+    if (existing?.file === candidateFile && existing.uploadId) {
+      return existing.uploadId;
+    }
+    discardUpload();
+    const current = { file: candidateFile, controller: new AbortController(), uploadId: null as string | null };
+    uploadRef.current = current;
+    try {
+      const { uploadId } = await uploadResumable(candidateFile, {
+        kind: "backup",
+        signal: current.controller.signal,
+        onProgress: (progress) => {
+          if (uploadRef.current === current) {
+            setTransfer({ fileName: candidateFile.name, progress });
+          }
+        },
+      });
+      current.uploadId = uploadId;
+      return uploadId;
+    } catch (uploadError) {
+      if (uploadRef.current === current) {
+        uploadRef.current = null;
+      }
+      throw uploadError;
+    } finally {
+      if (uploadRef.current === current) {
+        setTransfer(null);
+      }
+    }
+  };
+
+  const cancelUpload = () => {
+    discardUpload();
+    setFile(null);
+    setBusy(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
 
   const inspect = async (candidateFile: File | null = file, candidatePassword = password) => {
     const validationError = backupUploadValidationMessage(candidateFile);
@@ -51,18 +116,27 @@ export function BackupRestoreModal({ currentData, onClose, onSuccess, onUnauthor
     setBusy(true);
     setError(null);
     try {
-      const formData = new FormData();
-      formData.set("file", candidateFile);
-      if (candidatePassword) {
-        formData.set("password", candidatePassword);
-      }
-      const result = await apiRequest<BackupInspectResponse>("/wiki/database/inspect", {
+      const uploadId = await uploadBackup(candidateFile);
+      const result = await retryWhileOperationBusy(() => apiRequest<BackupInspectResponse>("/wiki/database/inspect", {
         method: "POST",
-        body: formData,
-      });
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uploadId, ...(candidatePassword ? { password: candidatePassword } : {}) }),
+        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+      }), { onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
+      // A successful inspect hands the upload over to the server, which releases it.
+      forgetUpload(uploadId);
+      uploadRef.current = null;
       setPreview(result);
       setNeedsPassword(false);
     } catch (requestError) {
+      if (isUploadCancelled(requestError)) {
+        return;
+      }
+      const passwordProblem = requestError instanceof ApiRequestError && (requestError.code === "BACKUP_PASSWORD_REQUIRED" || requestError.code === "BACKUP_PASSWORD_INVALID");
+      if (!passwordProblem && uploadRef.current) {
+        // The server may have dropped the upload with the failure: the next attempt re-checks it.
+        uploadRef.current = null;
+      }
       if (isUnauthorizedError(requestError)) {
         onUnauthorized("Phiên quản trị đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");
         return;
@@ -79,6 +153,7 @@ export function BackupRestoreModal({ currentData, onClose, onSuccess, onUnauthor
   };
 
   const chooseFile = (nextFile: File | null) => {
+    discardUpload();
     setFile(nextFile);
     setPreview(null);
     setNeedsPassword(false);
@@ -102,6 +177,7 @@ export function BackupRestoreModal({ currentData, onClose, onSuccess, onUnauthor
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ previewToken: preview.previewToken }),
+        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
       });
       onSuccess(result);
       onClose();
@@ -207,6 +283,7 @@ export function BackupRestoreModal({ currentData, onClose, onSuccess, onUnauthor
                       />
                     </label>
                   ) : null}
+                  {transfer ? <UploadTransferProgress fileName={transfer.fileName} progress={transfer.progress} onCancel={cancelUpload} /> : null}
                 </div>
               </div>
               {error ? <p className="wiki-form-error" role="alert">{error}</p> : null}

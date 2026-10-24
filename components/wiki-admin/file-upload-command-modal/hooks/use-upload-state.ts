@@ -9,6 +9,7 @@ import {
   flowUploadValidationMessage,
 } from "@/lib/wiki-validation";
 import type { FileUploadCommandModalProps, InspectionState, PreviewFile } from "../types";
+import { useResumableUpload, type UploadTransfer } from "./use-resumable-upload";
 
 /** All state of the upload dialog plus the values derived from it. */
 export function useUploadState({
@@ -36,6 +37,8 @@ export function useUploadState({
   const [batchProgress, setBatchProgress] = useState<FolderUploadProgress | null>(null);
   const [activeBytes, setActiveBytes] = useState<Record<string, number>>({});
   const [batchError, setBatchError] = useState<string | null>(null);
+  const [batchTransfer, setBatchTransfer] = useState<UploadTransfer | null>(null);
+  const { transfer, ensureUploaded, discardUpload, markUploadStale, markUploadRejected, markUploadConsumed } = useResumableUpload();
   const [overwriteRequest, setOverwriteRequest] = useState<WikiConfirmRequest | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -81,7 +84,7 @@ export function useUploadState({
   const bytesTotal = batchProgress?.bytesTotal ?? manifest?.entries.filter((entry) => entry.status === "eligible").reduce((total, entry) => total + entry.sizeBytes, 0) ?? 0;
   const activeUploadedBytes = Object.values(activeBytes).reduce((total, value) => total + value, 0);
   const displayedUploadedBytes = Math.min(bytesTotal, (batchProgress?.bytesUploaded ?? 0) + activeUploadedBytes);
-  const busy = workspaceBusy || previewLoading || isBatchUploading;
+  const busy = workspaceBusy || previewLoading || isBatchUploading || transfer !== null;
 
   return {
     file,
@@ -96,7 +99,15 @@ export function useUploadState({
     batchProgress,
     activeBytes,
     batchError,
+    batchTransfer,
+    transfer,
     overwriteRequest,
+    ensureUploaded,
+    discardUpload,
+    markUploadStale,
+    markUploadRejected,
+    markUploadConsumed,
+    setBatchTransfer,
     setFile,
     setManifest,
     setInspection,

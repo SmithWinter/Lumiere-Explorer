@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import { apiRequest, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
+import { LONG_OPERATION_TIMEOUT_MS, apiRequest, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { formatBytes } from "@/lib/wiki-formatters";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
@@ -25,6 +25,7 @@ export function useBackupActions(context: AdminActionContext) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fileName, ...(password ? { password } : {}) }),
+        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
       });
       window.location.assign(apiUrl(`/wiki/database/export/download/${encodeURIComponent(prepared.downloadToken)}`));
       showWikiToast(`Đã chuẩn bị ${prepared.fileName} (${formatBytes(prepared.sizeBytes)}).`, "success");

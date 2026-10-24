@@ -13,6 +13,8 @@ export type UnifiedUploadDetails = {
   title: string;
   categoryId: string | null;
   file: File;
+  /** The finished resumable upload of `file`; the server reads the content from it. */
+  uploadId: string;
 };
 
 export type UnifiedUploadResult =
@@ -26,7 +28,7 @@ export type FileUploadCommandModalProps = {
   initialManifest: WikiFolderDropManifest | null;
   workspaceBusy: boolean;
   onClose: () => void;
-  onInspect: (file: File) => Promise<FlowUploadInspection | null>;
+  onInspect: (uploadId: string) => Promise<FlowUploadInspection | null>;
   onSubmit: (details: UnifiedUploadDetails, overwrite?: boolean) => Promise<UnifiedUploadResult | null>;
   onFolderCompleted: (progress: FolderUploadProgress) => void;
   onUnauthorized: (message: string) => void;
@@ -46,4 +48,6 @@ export type UploadHandlers = {
   submitSingle: (event?: FormEvent<HTMLFormElement>) => Promise<void>;
   clearSingleFile: () => void;
   resetSelection: () => void;
+  /** Stops the running upload and drops the file it belongs to. */
+  cancelTransfer: () => void;
 };

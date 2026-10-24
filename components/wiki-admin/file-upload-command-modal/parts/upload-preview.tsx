@@ -1,14 +1,18 @@
 import { ArrowLeft } from "@phosphor-icons/react";
 import { FlowPlayer } from "@/components/wiki-admin/flow-player";
+import { UploadActivityMeter } from "@/components/wiki-admin/upload-activity-meter";
+import { UploadTransferProgress } from "@/components/wiki-admin/upload-transfer-progress";
 import { classifyWikiUpload } from "@/lib/wiki-validation";
 import type { UploadState } from "../hooks/use-upload-state";
+import type { UploadHandlers } from "../types";
 
 type UploadPreviewProps = {
   upload: UploadState;
+  handlers: UploadHandlers;
 };
 
-export function UploadPreview({ upload }: UploadPreviewProps) {
-  const { inspection, previewFile, previewOpen, previewLoading, markdownPreview, setPreviewOpen, selectedPreviewUrl, busy } = upload;
+export function UploadPreview({ upload, handlers }: UploadPreviewProps) {
+  const { inspection, previewFile, previewOpen, previewLoading, transfer, markdownPreview, setPreviewOpen, selectedPreviewUrl, busy } = upload;
 
   if (!previewOpen || !previewFile) {
     return null;
@@ -22,7 +26,13 @@ export function UploadPreview({ upload }: UploadPreviewProps) {
         </button>
         <strong>{previewFile.label}</strong>
       </div>
-      {kind === "archify" && inspection?.status === "valid" ? (
+      {kind === "archify" && !inspection && transfer ? (
+        <UploadTransferProgress fileName={transfer.fileName} progress={transfer.progress} onCancel={handlers.cancelTransfer} />
+      ) : kind === "archify" && !inspection && previewLoading ? (
+        <UploadActivityMeter label="Đang kiểm tra gói Archify..." detail="Máy chủ đang đọc và dựng bản xem trước." />
+      ) : kind === "archify" && inspection?.status === "valid" && inspection.result.previewHtml === null ? (
+        <div className="wiki-unified-upload-preview-error" role="status">Tệp quá lớn để xem trước. Bạn vẫn có thể tải tệp lên bình thường.</div>
+      ) : kind === "archify" && inspection?.status === "valid" && inspection.result.previewHtml !== null ? (
         <FlowPlayer
           ariaLabel="Xem trước gói Archify"
           title={`${previewFile.label} - bản xem trước`}

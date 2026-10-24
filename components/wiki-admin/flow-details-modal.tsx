@@ -16,9 +16,11 @@ import { createPortal } from "react-dom";
 
 import { FlowPlayer } from "@/components/wiki-admin/flow-player";
 import { CategorySelect } from "@/components/wiki-admin/category-select";
+import { UploadTransferProgress } from "@/components/wiki-admin/upload-transfer-progress";
 import { apiUrl } from "@/lib/wiki-api";
 import { categoryLabel, getCategoryPath, LUMIERE_ROOT_CATEGORY_LABEL } from "@/lib/wiki-formatters";
 import type { UploadedFlow, WikiCategory } from "@/lib/wiki-types";
+import type { UploadProgress } from "@/lib/wiki-upload";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 
 export type FlowDetailsUpdate = {
@@ -32,6 +34,8 @@ type FlowDetailsModalProps = {
   workspaceBusy: boolean;
   replacementFile: File | null;
   replacementInputRef: RefObject<HTMLInputElement | null>;
+  replacementTransfer?: { fileName: string; progress: UploadProgress } | null;
+  onCancelReplacementTransfer?: () => void;
   onClose: () => void;
   onSaveDetails: (details: FlowDetailsUpdate) => void | Promise<void>;
   onReplacementFileChange: (file: File | null) => void;
@@ -47,6 +51,8 @@ export function FlowDetailsModal({
   workspaceBusy,
   replacementFile,
   replacementInputRef,
+  replacementTransfer = null,
+  onCancelReplacementTransfer,
   onClose,
   onSaveDetails,
   onReplacementFileChange,
@@ -283,6 +289,9 @@ export function FlowDetailsModal({
                 {workspaceBusy ? <SpinnerGap className="wiki-spin" size={24} /> : <ArrowClockwise size={24} weight="duotone" />}
                 Ghi đè bằng .archify mới
               </button>
+              {replacementTransfer && onCancelReplacementTransfer ? (
+                <UploadTransferProgress fileName={replacementTransfer.fileName} progress={replacementTransfer.progress} onCancel={onCancelReplacementTransfer} />
+              ) : null}
             </div>
           </div>
         </div>

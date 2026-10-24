@@ -1,5 +1,7 @@
-import { ApiRequestError, apiRequest, apiUrl } from "@/lib/wiki-api";
+import { LONG_OPERATION_TIMEOUT_MS, apiRequest } from "@/lib/wiki-api";
 import type { WikiFolderDropManifest } from "@/lib/wiki-folder-drop";
+import { retryWhileOperationBusy } from "@/lib/wiki-operation-busy";
+import { forgetUpload, releaseUpload, uploadResumable, type UploadProgress } from "@/lib/wiki-upload";
 
 export type FolderUploadItemStatus = "queued" | "uploading" | "validating" | "stored" | "skipped" | "failed";
 export type FolderUploadJobStatus = "queued" | "uploading" | "completed" | "completed_with_errors" | "failed" | "expired";
@@ -51,12 +53,14 @@ type FolderUploadClientEntry = {
 type FolderUploadCallbacks = {
   signal?: AbortSignal;
   onProgress: (progress: FolderUploadProgress) => void;
-  onItemProgress?: (itemId: string, loadedBytes: number, totalBytes: number) => void;
+  /** Transfer progress of the file being uploaded; a file is stored only after its transfer ends. */
+  onItemProgress?: (item: FolderUploadProgressItem, progress: UploadProgress) => void;
+  /** Called before the client waits for a busy server to take the next file. */
+  onWaiting?: (delayMs: number) => void;
 };
 
 const FOLDER_UPLOAD_CONCURRENCY = 1;
 const FOLDER_UPLOAD_POLL_INTERVAL_MS = 1_000;
-const FOLDER_UPLOAD_ITEM_TIMEOUT_MS = 120_000;
 
 function clientEntries(manifest: WikiFolderDropManifest): FolderUploadClientEntry[] {
   return manifest.entries.map((entry, index) => ({
@@ -96,66 +100,38 @@ export async function createFolderUploadJob(
   return { ...response, entries };
 }
 
-async function parseXhrResponse(xhr: XMLHttpRequest) {
-  const text = xhr.responseText || "{}";
-  try {
-    return JSON.parse(text) as { progress?: FolderUploadProgress; message?: string | string[]; error?: string };
-  } catch {
-    return {};
-  }
-}
-
-function uploadFolderItem(
+async function uploadFolderItem(
   jobId: string,
   item: FolderUploadProgressItem,
+  entry: FolderUploadClientEntry,
   file: File,
   callbacks: FolderUploadCallbacks,
 ) {
-  return new Promise<FolderUploadProgress>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const formData = new FormData();
-    formData.set("file", file, file.name);
-    let settled = false;
-    const finish = (callback: () => void) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      callbacks.signal?.removeEventListener("abort", abort);
-      callback();
-    };
-    const abort = () => {
-      xhr.abort();
-      finish(() => reject(new ApiRequestError("Yêu cầu đã bị huỷ.", 0)));
-    };
-
-    xhr.open("POST", apiUrl(`/wiki/folder-upload-jobs/${encodeURIComponent(jobId)}/items/${encodeURIComponent(item.itemId)}`));
-    xhr.withCredentials = true;
-    xhr.timeout = FOLDER_UPLOAD_ITEM_TIMEOUT_MS;
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        callbacks.onItemProgress?.(item.itemId, event.loaded, event.total);
-      }
-    };
-    xhr.onload = () => {
-      void parseXhrResponse(xhr).then((payload) => {
-        const message = Array.isArray(payload.message) ? payload.message.join(" ") : payload.message;
-        if (xhr.status < 200 || xhr.status >= 300 || !payload.progress) {
-          finish(() => reject(new ApiRequestError(message || payload.error || "Không thể upload tệp trong folder.", xhr.status)));
-          return;
-        }
-        finish(() => resolve(payload.progress as FolderUploadProgress));
-      });
-    };
-    xhr.onerror = () => finish(() => reject(new ApiRequestError("Không thể kết nối tới backend khi upload folder.", 0)));
-    xhr.ontimeout = () => finish(() => reject(new ApiRequestError("Tải tệp trong thư mục quá lâu.", 0)));
-    callbacks.signal?.addEventListener("abort", abort, { once: true });
-    if (callbacks.signal?.aborted) {
-      abort();
-      return;
-    }
-    xhr.send(formData);
+  const { uploadId } = await uploadResumable(file, {
+    kind: entry.fileKind === "archify" ? "archify" : "document",
+    signal: callbacks.signal,
+    onProgress: (progress) => callbacks.onItemProgress?.(item, progress),
   });
+  try {
+    const response = await retryWhileOperationBusy(
+      () => apiRequest<{ progress: FolderUploadProgress }>(
+        `/wiki/folder-upload-jobs/${encodeURIComponent(jobId)}/items/${encodeURIComponent(item.itemId)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uploadId }),
+          signal: callbacks.signal,
+          timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+        },
+      ),
+      { signal: callbacks.signal, onWaiting: callbacks.onWaiting },
+    );
+    forgetUpload(uploadId);
+    return response.progress;
+  } catch (error) {
+    await releaseUpload(uploadId);
+    throw error;
+  }
 }
 
 export async function fetchFolderUploadProgress(jobId: string, signal?: AbortSignal) {
@@ -205,7 +181,7 @@ export async function runFolderUploadJob(
       if (!entry?.file) {
         continue;
       }
-      latest = await uploadFolderItem(latest.jobId, item, entry.file, callbacks);
+      latest = await uploadFolderItem(latest.jobId, item, entry, entry.file, callbacks);
       callbacks.onProgress(latest);
     }
   };

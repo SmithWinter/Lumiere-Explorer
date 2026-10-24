@@ -47,7 +47,7 @@ export function AdminCommandView({
   admin,
 }: AdminCommandViewProps) {
   const queryClient = useQueryClient();
-  const { categoryEditBusy, handleCreateCategory, handleUpdateCategory, handleInspectFlow, handleSubmitUploadedFile, replacementFile, setReplacementFile, replacementInputRef, handleUpdateFlowDetails, handleUpdateFlow, handleSaveDocument, managedUsers, usersLoading, handleCreateUser, handleRoleChange, handleDeleteUser, handleExportBackup, handleRestoreSuccess } = admin;
+  const { categoryEditBusy, handleCreateCategory, handleUpdateCategory, handleInspectFlow, handleSubmitUploadedFile, replacementFile, setReplacementFile, replacementInputRef, replacementTransfer, cancelReplacementTransfer, handleUpdateFlowDetails, handleUpdateFlow, handleSaveDocument, managedUsers, usersLoading, handleCreateUser, handleRoleChange, handleDeleteUser, handleExportBackup, handleRestoreSuccess } = admin;
 
   if (command.type === "create-category") {
     return (
@@ -110,6 +110,8 @@ export function AdminCommandView({
             workspaceBusy={workspaceBusy}
             replacementFile={replacementFile}
             replacementInputRef={replacementInputRef}
+            replacementTransfer={replacementTransfer}
+            onCancelReplacementTransfer={cancelReplacementTransfer}
             onClose={() => onCommandChange(null)}
             onSaveDetails={(details) => handleUpdateFlowDetails(selectedFlow, details)}
             onReplacementFileChange={setReplacementFile}

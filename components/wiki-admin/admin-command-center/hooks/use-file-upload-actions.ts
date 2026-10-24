@@ -21,6 +21,7 @@ export function useFileUploadActions(uploads: {
         title: details.title,
         categoryId: details.categoryId,
         file: details.file,
+        uploadId: details.uploadId,
       }, overwrite);
       return flow ? { kind: "flow", item: flow } : null;
     }
@@ -29,6 +30,7 @@ export function useFileUploadActions(uploads: {
         title: details.title,
         categoryId: details.categoryId,
         file: details.file,
+        uploadId: details.uploadId,
       }, overwrite);
       return document ? { kind: "document", item: document } : null;
     }
