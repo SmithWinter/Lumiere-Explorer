@@ -16,7 +16,10 @@ export type ProfileAvatarUpload = {
   size: number;
 };
 
-export function publicUser(row: UserRow): AuthUser {
+/** Everything publicUser needs; the avatar bytes are not, so hot paths can skip reading them. */
+export type PublicUserSource = Omit<UserRow, "avatarData">;
+
+export function publicUser(row: PublicUserSource): AuthUser {
   const fallbackDisplayName = row.email.split("@")[0]?.trim() || row.email;
   return {
     id: row.id,
@@ -25,7 +28,7 @@ export function publicUser(row: UserRow): AuthUser {
     displayName: row.displayName?.trim() || fallbackDisplayName,
     department: row.department?.trim() || null,
     jobTitle: row.jobTitle?.trim() || null,
-    avatarUrl: row.avatarData && row.avatarMimeType
+    avatarUrl: row.avatarMimeType && row.avatarUpdatedAt
       ? `/auth/profile/avatar?v=${encodeURIComponent(row.avatarUpdatedAt ?? "")}`
       : null,
     createdAt: row.createdAt,

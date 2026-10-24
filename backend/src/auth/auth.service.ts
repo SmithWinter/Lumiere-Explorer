@@ -432,7 +432,6 @@ export class AuthService {
       displayName: nextDisplayName,
       department: nextDepartment,
       jobTitle: nextJobTitle,
-      avatarData: nextAvatarData,
       avatarMimeType: nextAvatarMimeType,
       avatarUpdatedAt: nextAvatarUpdatedAt,
     });
@@ -466,7 +465,6 @@ export class AuthService {
         displayName: users.displayName,
         department: users.department,
         jobTitle: users.jobTitle,
-        avatarData: users.avatarData,
         avatarMimeType: users.avatarMimeType,
         avatarUpdatedAt: users.avatarUpdatedAt,
         isActive: users.isActive,
