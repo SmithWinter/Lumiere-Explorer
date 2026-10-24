@@ -1,131 +1,161 @@
 # Luồng xử lý upload và download
 
-Tài liệu này giải thích cách backend Lumiere Explorer nhận, kiểm tra, lưu và trả về File (Archify, PDF, Markdown, ảnh). Mục tiêu thiết kế: **bộ nhớ backend không tăng theo kích thước File**. File được ghi xuống đĩa ngay khi nhận, kiểm tra trực tiếp trên đĩa và trả về bằng stream.
+Tài liệu này mô tả cách Lumiere Explorer nhận, kiểm tra, lưu và trả về File (Archify, PDF, Markdown, ảnh). Hệ thống được thiết kế theo hai mục tiêu:
+
+- **Bộ nhớ backend không tăng theo kích thước File.** File được ghi xuống đĩa ngay khi nhận, được kiểm tra trực tiếp trên đĩa và được trả về bằng stream.
+- **Chịu được mạng chậm hoặc chập chờn.** Trình duyệt gửi File thành từng chunk và có thể gửi tiếp từ byte cuối cùng đã lưu. Mỗi File chỉ phải upload một lần.
 
 Mã nguồn chính:
 
-- [`backend/src/common/staged-upload.ts`](../backend/src/common/staged-upload.ts): nơi ghi File tạm, dọn dẹp và di chuyển File.
+- [`backend/src/uploads/`](../backend/src/uploads/): API `/api/uploads`, admission, lease và dọn dẹp.
+  - Giới hạn: [`upload-policy.ts`](../backend/src/uploads/upload-policy.ts).
+  - Phiên upload: [`upload-sessions.service.ts`](../backend/src/uploads/upload-sessions.service.ts).
+  - Admission: [`upload-admission.service.ts`](../backend/src/uploads/upload-admission.service.ts).
+  - Dọn dẹp: [`upload-cleanup.service.ts`](../backend/src/uploads/upload-cleanup.service.ts).
+- [`backend/src/common/staged-upload.ts`](../backend/src/common/staged-upload.ts): File tạm của route multipart cũ và hàm `moveFileExclusive`.
+- [`backend/src/common/stored-file-response.ts`](../backend/src/common/stored-file-response.ts) và [`content-disposition.ts`](../backend/src/common/content-disposition.ts): trả File bằng `res.sendFile`.
 - [`backend/src/wiki/zip/zip.service.ts`](../backend/src/wiki/zip/zip.service.ts): kiểm tra và giải nén Archify theo stream.
-- [`backend/src/wiki/wiki.service.ts`](../backend/src/wiki/wiki.service.ts): facade giao cho `files/documents/` và `files/archify/` để lưu tài liệu và Archify vào kho.
-- [`wiki-documents.controller.ts`](../backend/src/wiki/controllers/wiki-documents.controller.ts), [`wiki-archify.controller.ts`](../backend/src/wiki/controllers/wiki-archify.controller.ts) và [`folder-upload.controller.ts`](../backend/src/wiki/uploads/folder-upload.controller.ts): các endpoint upload/download.
+- [`backend/src/wiki/files/archify/html-head-injector.ts`](../backend/src/wiki/files/archify/html-head-injector.ts): chèn điều khiển zoom vào HTML đang được stream.
+- [`lib/wiki-upload.ts`](../lib/wiki-upload.ts) và [`lib/wiki-operation-busy.ts`](../lib/wiki-operation-busy.ts): client upload resumable và cơ chế retry khi server bận.
 
 ## 1. Tổng quan
 
 ```mermaid
 flowchart TD
-    A[Trình duyệt gửi multipart/form-data] --> B[Multer diskStorage<br/>ghi dần xuống DATA_DIR/.uploads/upload-uuid.part]
-    B -->|vượt 512 MB hoặc lỗi kết nối| X[Multer xoá File tạm<br/>trả lỗi 413/400]
-    B --> C{Loại File}
-    C -->|PDF / ảnh| D[Đọc 16 byte đầu<br/>kiểm tra chữ ký %PDF-, PNG, JPEG, GIF, WebP]
-    C -->|Markdown| E[Đọc tối đa 2 MB + 1 byte<br/>kiểm tra UTF-8, không có ký tự NUL]
-    C -->|Archify| F[ZipService.inspect<br/>chỉ đọc central directory]
-    D --> G[Chuyển File tạm vào documents/<br/>bằng hard link, không ghi đè]
-    E --> H[Ghi nội dung Markdown đã chuẩn hoá<br/>vào documents/]
-    F --> I[Chuyển File tạm vào flows/<br/>bằng hard link, không ghi đè]
-    I --> J[ZipService.extract<br/>giải nén từng entry theo stream<br/>kiểm tra kích thước + CRC-32]
-    G --> K[Ghi SQLite, phiên bản, chỉ mục tìm kiếm, audit]
-    H --> K
-    J --> K
-    K --> L[Trả JSON cho trình duyệt]
-    L --> M[StagedUploadCleanupInterceptor<br/>xoá File tạm nếu còn]
+    A[Chọn File trong Explorer] --> B[POST /api/uploads<br/>kind, fileName, size]
+    B -->|413 / 507 / 503| X[Báo lỗi hoặc chờ Retry-After]
+    B --> C[uploadId, chunkBytes = 4 MiB]
+    C --> D[PUT /api/uploads/:id<br/>Upload-Offset + chunk 4 MiB]
+    D -->|mất mạng / 5xx / 503| R[Chờ 1, 3, 5, 10, 20, 30, 60 giây<br/>HEAD lấy offset rồi gửi tiếp]
+    R --> D
+    D -->|đủ byte| E[Gọi route nghiệp vụ với uploadId]
+    E --> F[flows/inspect, flows, PUT flows/:id,<br/>documents, folder item, database/inspect]
+    F --> G[Kiểm tra DTO, trùng tên, gate<br/>rồi mới dùng File]
+    G --> H[Kiểm tra trên đĩa, đưa vào kho,<br/>ghi SQLite, phiên bản, chỉ mục, audit]
+    H --> I[Giải phóng upload sau khi commit]
 ```
 
-Mọi bước kiểm tra đều chạy **trước** khi File được đưa vào kho. Nếu một bước thất bại, service dọn các phần đã ghi (File trong kho, thư mục giải nén, bản ghi SQLite, phiên bản, chỉ mục) rồi ném lỗi. File tạm luôn bị xoá khi request kết thúc.
+Các route nghiệp vụ vẫn nhận trường `file` multipart như trước (xem [mục 7](#7-route-multipart-cũ)). Explorer không dùng đường này nữa.
 
-## 2. Nhận File: ghi xuống đĩa thay vì RAM
+## 2. API `/api/uploads`
 
-Tất cả endpoint nhận File dùng chung cấu hình `stagedUploadStorage` và `StagedUploadCleanupInterceptor`:
+Mọi endpoint yêu cầu đăng nhập admin (`AuthGuard` và `AdminGuard`). Mỗi upload chỉ chủ của nó dùng được; admin khác gọi vào sẽ nhận 404.
 
-| Endpoint | Mục đích |
-|---|---|
-| `POST /api/wiki/documents` | Upload PDF, Markdown, ảnh |
-| `POST /api/wiki/flows` | Upload Archify mới |
-| `PUT /api/wiki/flows/:id` | Thay archive của Archify |
-| `POST /api/wiki/flows/inspect` | Xem trước Archify, không lưu |
-| `POST /api/wiki/folder-upload-jobs/:jobId/items/:itemId` | Upload từng File trong một Folder |
+| Method | Đường dẫn | Mô tả |
+|---|---|---|
+| `POST` | `/api/uploads` | Body JSON `{ kind: "archify" \| "document" \| "backup", fileName, size }`. Trả `201 { uploadId, chunkBytes: 4194304, offset: 0 }`. Lỗi: 400 (tên File không khớp `kind`), 413, 507, 503 kèm `Retry-After: 30`. |
+| `HEAD` | `/api/uploads/:id` | Trả `Upload-Offset` (số byte đã lưu, lấy từ `stat`) và `Upload-Length`. |
+| `PUT` | `/api/uploads/:id` | Header `Upload-Offset: <n>`, `Content-Type: application/offset+octet-stream`, body tối đa 8 MiB. Thành công: `204` kèm `Upload-Offset` mới. Sai offset: `409 { offset }`. Vượt kích thước: 413. |
+| `POST` | `/api/uploads/:id/release` | Bỏ upload. Trả 204; không làm gì nếu upload đang được một route nghiệp vụ dùng. |
+| `GET` | `/api/uploads/:id` | Luôn trả 405. Không có cách tải lại dữ liệu đã upload qua API này. |
 
-Một số điểm cần biết:
+Chi tiết lưu trữ:
 
-- **Vị trí File tạm:** `WIKIEXPLORER_DATA_DIR/.uploads/upload-<uuid>.part`. Thư mục này nằm cùng filesystem với `flows/` và `documents/`, nên chuyển File vào kho chỉ là tạo hard link, không phải chép lại 512 MB.
-- **Không ghi đè:** `moveFileExclusive` dùng `link()`, thao tác này thất bại nếu đích đã tồn tại, giống cờ `wx` trước đây. Nếu filesystem không hỗ trợ hard link, hàm chuyển sang `copyFile` với `COPYFILE_EXCL`.
-- **Dọn dẹp:** sau mỗi request, interceptor xoá File tạm, kể cả khi service đã chuyển nó đi (lúc đó thao tác xoá không làm gì). Khi backend khởi động, `clearStagedUploads()` xoá các File tạm còn sót do sập giữa chừng.
-- **Sao lưu:** bộ sao lưu chỉ đọc `flows/` và `documents/`, nên `.uploads/` không bao giờ lọt vào bản sao lưu.
-- **Upload sao lưu** (`POST /api/wiki/database/inspect`) vốn đã ghi xuống đĩa từ trước, vào `.backup-imports/`. Luồng này giữ nguyên.
+- `uploadId` gồm 32 ký tự hex (`randomBytes(16)`). Id sai định dạng bị trả 400. Đường dẫn được resolve và kiểm tra phải nằm trong thư mục phiên.
+- Dữ liệu nằm ở `WIKIEXPLORER_DATA_DIR/.uploads/sessions/<id>.bin`. Metadata nằm ở `<id>.json`, gồm `ownerId`, `kind`, `fileName`, `size`, `createdAt`.
+- **Offset không được lưu riêng.** Server luôn lấy offset từ kích thước của `.bin`. Vì vậy khi mất kết nối giữa chừng, `HEAD` vẫn trả đúng số byte đã ghi.
+- Body JSON không bị body parser đọc mất, vì `PUT` dùng content type riêng.
+- `PUT` mới cho cùng một id sẽ huỷ writer cũ còn treo, nên resume không phải chờ timeout.
 
-## 3. Tài liệu: PDF, ảnh, Markdown
+Thư mục `.uploads/` nằm cùng filesystem với `flows/` và `documents/`. Nhờ vậy, đưa File vào kho chỉ là tạo hard link, không phải chép lại 512 MB. Bộ sao lưu chỉ đọc `flows/` và `documents/`, nên `.uploads/` không bao giờ nằm trong bản sao lưu.
+
+## 3. Admission: từ chối trước khi nhận byte
+
+`UploadAdmissionService` kiểm tra lần lượt các điều kiện dưới đây, khi tạo upload và khi một upload đã ngừng lâu được gửi tiếp:
+
+1. **Giới hạn theo `kind`** (vượt thì trả 413):
+   - Archify và tài liệu: 512 MB.
+   - Markdown: 2 MB.
+   - Backup: `MAX_BACKUP_UPLOAD_BYTES`.
+2. **Chỗ trống trên đĩa** (không đủ thì trả 507): dung lượng trống theo `statfs`, trừ phần các upload khác đã giữ chỗ, phải còn ít nhất `size + 200 MB + 512 MB`. Phần 200 MB dành cho việc giải nén Archify; phần 512 MB là khoảng dự phòng.
+3. **Số upload đang chạy** (vượt thì trả 503 kèm `Retry-After: 30`): tối đa 2 cho mỗi admin và 3 trên toàn server. Một upload được tính là "đang chạy" nếu có request trong 10 phút gần nhất.
+
+`statfs` được gọi trước. Bước kiểm tra và giữ chỗ sau đó chạy đồng bộ trong một lượt, nên hai request đến cùng lúc không thể cùng lọt qua. Phần giữ chỗ được trả lại khi upload xong, bị release, hết hạn, hoặc ngừng quá 10 phút.
+
+Mỗi lần từ chối đều được ghi audit `upload.rejected`.
+
+## 4. Lease: không mất File khi thao tác thất bại
+
+Route nghiệp vụ **mượn** upload trong lúc xử lý. Nó chỉ dùng File sau khi đã qua kiểm tra DTO, kiểm tra trùng tên và gate. Cách xử lý upload sau đó tuỳ theo kết quả:
+
+| Route | Thành công | Lỗi 4xx trước khi dùng File (trùng tên, gate bận, DTO) | File không hợp lệ | Lỗi 5xx |
+|---|---|---|---|---|
+| `POST /api/wiki/flows/inspect` | Giữ, để tạo sau | Giữ | Release | Giữ |
+| `POST /api/wiki/flows`, `PUT /api/wiki/flows/:id`, `POST /api/wiki/documents`, folder item | Release sau khi commit DB | Giữ | Release | Giữ |
+| `POST /api/wiki/database/inspect` | Release ngay (preview đã có bản riêng) | Giữ (kể cả sai mật khẩu) | Release | Giữ |
+
+Nhờ đó:
+
+- Khi trùng tên, modal hỏi ghi đè rồi gửi lại **cùng `uploadId`**, không phải upload lại.
+- Nếu client timeout trong khi server vẫn làm xong, gửi lại cùng `uploadId` trong vòng 1 giờ sẽ nhận lại kết quả cũ, thay vì tạo bản trùng. Cơ chế idempotency này không áp dụng cho backup inspect.
+- Hai thao tác dùng cùng một upload một lúc: thao tác thứ hai nhận 409. Upload chưa đủ byte trả `409 { offset }`. Sai `kind` trả 400.
+
+## 5. Client trong Explorer
+
+[`uploadResumable`](../lib/wiki-upload.ts) gửi từng chunk tuần tự bằng XHR, để có thông tin tiến độ:
+
+- **Gặp lỗi mạng, 408, 429, 5xx hoặc 503:** chờ lần lượt 1, 3, 5, 10, 20, 30, 60 giây (ưu tiên giá trị `Retry-After` nếu có). Trước mỗi lần thử lại, client gọi `HEAD` để lấy offset thật.
+- **Không retry** với 507, 501 và 505.
+- **Gặp 409:** nhảy tới offset mà server trả về.
+- **Resume sau khi tải lại trang:** `uploadId` được lưu trong `localStorage` theo tên, kích thước, `lastModified` và `kind` của File. Chọn lại đúng File đó sẽ gửi tiếp từ chỗ đã dừng. Nếu `localStorage` bị chặn, client vẫn retry được trong trang nhưng không resume được sau khi tải lại.
+- **Huỷ:** bấm huỷ sẽ dừng truyền và release upload. Đóng modal hoặc đổi File cũng huỷ upload đang chạy, hoặc release upload đã xong mà chưa dùng.
+- **Giao diện:** hiện phần trăm, tốc độ, trạng thái "Đang thử lại…" và nút huỷ.
+
+Timeout phía client:
+
+- Request thông thường vẫn có timeout 15 giây.
+- Truyền File không bị giới hạn tổng thời gian, vì mỗi chunk là một request riêng.
+- Các thao tác xử lý lâu dùng `LONG_OPERATION_TIMEOUT_MS = 10 phút`: inspect, tạo hoặc thay Archify, folder item, inspect/prepare/restore backup.
+
+Khi gate đang bận (một thao tác Archify hoặc backup khác đang chạy), backend trả `409 { code: "OPERATION_BUSY" }`. Client tự thử lại sau 5, 10, 20, rồi 40 giây và báo cho người dùng biết đang chờ. Lỗi 409 do trùng tên vẫn đi theo luồng hỏi ghi đè.
+
+**Mạng chậm:** Traefik dùng chung có `readTimeout` mặc định 60 giây cho mỗi request. Với chunk 4 MiB, mỗi chunk cần tốc độ tối thiểu khoảng 70 KB/s. Chậm hơn mức này, chunk sẽ bị cắt và client gửi tiếp từ offset đã lưu.
+
+## 6. Kiểm tra File trên đĩa
+
+### Tài liệu: PDF, ảnh, Markdown
+
+- **PDF và ảnh:** đọc 16 byte đầu để kiểm tra chữ ký (`%PDF-`, PNG, JPEG, GIF, WebP).
+- **Markdown:** đọc tối đa 2 MB + 1 byte, kiểm tra UTF-8 hợp lệ và không chứa ký tự NUL.
+
+File hợp lệ được đưa vào `documents/` bằng hard link, không ghi đè File có sẵn. Khi chọn ghi đè, `replaceDocumentFile` chuyển File cũ sang `.previous`, đưa File mới vào chỗ, và hoàn tác nếu có lỗi.
+
+### Archify: kiểm tra và giải nén theo stream
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant B as Trình duyệt
-    participant M as Multer (diskStorage)
-    participant C as WikiController
-    participant S as WikiService
-    participant D as Đĩa (DATA_DIR)
-    participant Q as SQLite
-
-    B->>M: POST /wiki/documents (file, title, categoryId)
-    M->>D: ghi dần .uploads/upload-uuid.part
-    M->>C: req.file = { path, size, originalname }
-    C->>S: uploadDocument(user, body, file)
-    S->>S: xác định loại theo phần mở rộng
-    alt PDF hoặc ảnh
-        S->>D: đọc 16 byte đầu, kiểm tra chữ ký
-        S->>D: link .part sang documents/.id.writing rồi rename thành documents/id.ext
-    else Markdown
-        S->>D: đọc tối đa 2 MB + 1 byte, kiểm tra UTF-8
-        S->>D: ghi nội dung đã chuẩn hoá (cờ wx)
-    end
-    S->>Q: INSERT documents
-    S->>D: sao chép payload vào documents/.versions/
-    S->>Q: cập nhật chỉ mục tìm kiếm, ghi audit
-    S-->>C: DocumentRecord
-    C-->>B: 201 JSON
-    Note over C,D: Interceptor xoá .part nếu còn
-```
-
-Nếu đã có File cùng tên trong Folder đích, khi chọn ghi đè thì backend thay nội dung của File cũ (`replaceDocumentFile`): File hiện tại được dời sang `.previous`, File mới được chuyển vào chỗ, và nếu có lỗi thì mọi thứ được hoàn tác.
-
-## 4. Archify: kiểm tra và giải nén theo stream
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant C as WikiController
-    participant S as WikiService
+    participant C as Controller
+    participant S as Service
     participant G as ExpensiveOperationGate
     participant Z as ZipService
     participant D as Đĩa (DATA_DIR)
 
-    C->>S: createFlow(user, { title, file })
+    C->>S: createFlow(user, { title, uploadId hoặc file })
     S->>S: kiểm tra tên .archify, Folder, trùng tên
-    S->>G: enter() (409 nếu đang có thao tác Archify khác)
-    S->>Z: inspect(.part)
-    Z->>D: đọc 4 byte đầu (chữ ký ZIP) và tối đa 64 KB cuối (EOCD)
-    Z->>D: đọc central directory (tối đa 32 MB, 5.000 entry)
-    Z-->>S: danh sách entry, tổng dung lượng giải nén ≤ 200 MB
-    S->>D: link .part sang flows/id.archify
+    S->>G: enter() (409 OPERATION_BUSY nếu bận)
+    S->>Z: inspect(File nguồn)
+    Z->>D: đọc chữ ký ZIP, EOCD (tối đa 64 KB cuối), central directory (tối đa 32 MB)
+    S->>D: link File nguồn sang flows/id.archify
     S->>Z: extract(flows/id.archify, flows/.id.extracting)
     loop mỗi entry
-        Z->>D: đọc local header, kiểm tra khớp central directory
-        Z->>D: stream dữ liệu nén qua inflateRaw, kiểm tra kích thước + CRC, ghi File (wx)
+        Z->>D: stream qua inflateRaw, kiểm tra kích thước + CRC (zlib.crc32), ghi File (wx)
     end
     Z->>Z: kiểm tra candidate.json (≤ 5 MB) và HTML Archify (256 KB đầu)
-    S->>D: rename thư mục giải nén thành flows/id/
+    S->>D: đổi tên thư mục giải nén thành flows/id/
     S->>S: SQLite, phiên bản, chỉ mục, audit
     S->>G: release()
 ```
 
-Các quy tắc kiểm tra ZIP giữ nguyên như trước:
+Các quy tắc kiểm tra ZIP:
 
-- Đúng chữ ký ZIP. Không hỗ trợ ZIP64, không chấp nhận entry mã hoá.
-- Chỉ chấp nhận nén Deflate hoặc không nén.
+- Đúng chữ ký ZIP.
+- Không hỗ trợ ZIP64 và entry mã hoá.
+- Chỉ chấp nhận entry nén Deflate hoặc không nén.
 - Không có symbolic link, đường dẫn `..`, đường dẫn tuyệt đối hay tên trùng.
-- Tổng dung lượng sau giải nén không quá 200 MB.
+- Tối đa 5.000 entry, tổng dung lượng sau giải nén không quá 200 MB.
 
-Khác biệt nằm ở cách đọc dữ liệu: mỗi entry đi qua chuỗi stream `createReadStream` (đúng đoạn byte của entry) → `createInflateRaw` → bộ kiểm tra → File đích. Bộ kiểm tra cộng dồn số byte và CRC-32 (`zlib.crc32`), dừng ngay khi số byte vượt mức khai báo. Vì vậy RAM chỉ chứa khoảng 1 MB cho mỗi lần đọc, cộng `candidate.json` và 256 KB đầu của mỗi File HTML.
-
-Thông báo lỗi khi entry bị hỏng:
+RAM chỉ cần khoảng 1 MB cho mỗi lần đọc, cộng thêm `candidate.json` và 256 KB đầu của mỗi File HTML.
 
 | Tình huống | Thông báo |
 |---|---|
@@ -134,40 +164,74 @@ Thông báo lỗi khi entry bị hỏng:
 | CRC sai | Checksum của tệp trong ZIP không khớp. |
 | Local header không khớp, hoặc dữ liệu vượt quá cuối File | Dữ liệu tệp trong ZIP không hợp lệ. |
 
-**Xem trước** (`POST /wiki/flows/inspect`) chạy cùng các bước kiểm tra nhưng ghi vào một sink rỗng, không ghi xuống đĩa. Chỉ File HTML được chọn làm entrypoint mới được đọc trọn để trả về `previewHtml`.
+**Xem trước** (`POST /api/wiki/flows/inspect`) chạy đầy đủ các bước kiểm tra nhưng không ghi vào kho. HTML entrypoint chỉ được trả về trong `previewHtml` khi không quá 5 MB (`MAX_PREVIEW_HTML_BYTES`). File lớn hơn thì response có `previewHtml: null` và `previewTooLarge: true`, và modal hiện "Tệp quá lớn để xem trước". Upload vẫn được giữ để tạo File sau đó.
 
-**Thay archive** (`PUT /wiki/flows/:id`) kiểm tra File tạm, ghi phiên bản cũ, chuyển File tạm vào `flows/.id.op.archify`, giải nén vào thư mục tạm, rồi hoán đổi archive và thư mục giải nén. Nếu có lỗi, mọi thứ được trả lại trạng thái cũ.
+**Thay archive** (`PUT /api/wiki/flows/:id`) lưu phiên bản cũ, đưa File mới vào `flows/.id.op.archify`, giải nén vào thư mục tạm, rồi hoán đổi cả archive lẫn thư mục giải nén. Nếu có lỗi, mọi thứ được trả về trạng thái cũ.
 
-**Upload Folder** xử lý từng File riêng: kiểm tra tên và kích thước khớp manifest, gọi `inspectFlow` rồi `createFlow` cho Archify, hoặc `uploadDocument` cho tài liệu.
+**Upload Folder:** trình duyệt upload từng File bằng `uploadResumable`, mỗi lần một File, rồi gọi `items/:itemId { uploadId }`. Thời hạn của job được gia hạn mỗi khi có hoạt động. Job hết hạn sẽ release các upload của nó. Job nằm trong bộ nhớ nên mất khi backend restart.
 
-## 5. Download và xem File
+## 7. Route multipart cũ
+
+Các route nghiệp vụ vẫn nhận trường `file` multipart. Đường này dùng `stagedUploadStorage`: Multer ghi dần File xuống `WIKIEXPLORER_DATA_DIR/.uploads/upload-<uuid>.part`. Sau đó `StagedUploadCleanupInterceptor` xoá File tạm khi request kết thúc. Trước khi Multer đọc body, `MultipartUploadAdmissionGuard` áp dụng cùng admission với `/api/uploads`, dựa trên `Content-Length` cộng 1 MiB cho phần khung multipart. Khi từ chối, guard đóng kết nối (`Connection: close`).
+
+Upload backup qua multipart (`POST /api/wiki/database/inspect`) vẫn ghi vào `.backup-imports/` như trước.
+
+## 8. Download và xem File
 
 ```mermaid
 flowchart LR
-    A[GET /wiki/documents/:id/content<br/>GET /wiki/documents/:id/download<br/>GET /wiki/flows/:id/download] --> B[Service tìm bản ghi<br/>stat lấy kích thước]
+    A[GET documents/:id/content<br/>GET documents/:id/download<br/>GET flows/:id/download] --> B[Service tìm bản ghi,<br/>kiểm tra quyền và thùng rác]
     B -->|không có File| N[404]
-    B --> C[Đặt Content-Type, Content-Length,<br/>Content-Disposition, Cache-Control: private, no-store]
-    C --> D[StreamableFile createReadStream]
-    D --> E[Trình duyệt]
+    B --> C[sendStoredFile: res.sendFile<br/>root cố định, dotfiles deny]
+    C -->|Range / If-Range| P[206 Partial Content]
+    C -->|Range sai| Q[416]
+    C --> E[200 toàn bộ File]
 ```
 
-Sao lưu (`/wiki/database/export...`) vốn đã stream từ trước. Trang xem Archify (`/wiki/flows/:id/view`) vẫn đọc File HTML entrypoint vào RAM để chèn điều khiển zoom. File này nằm trong giới hạn 200 MB sau giải nén.
+- **Cách trả File:** `res.sendFile` của Express stream thẳng từ đĩa và tự xử lý `Range`, `If-Range`, ETag và client huỷ giữa chừng. Trình xem PDF tải được từng phần của File lớn, không cần chờ tải hết.
+- **Cache:** header luôn là `Cache-Control: private, no-store` kèm `X-Content-Type-Options: nosniff`. File nội bộ không được lưu trong cache của trình duyệt. ETag chỉ phục vụ `If-Range`.
+- **Tên File:** `Content-Disposition` có cả `filename="…"` (bản ASCII an toàn) và `filename*=UTF-8''…` theo RFC 8187, nên tên tiếng Việt được giữ đúng. Ký tự điều khiển, kể cả CR/LF, bị loại bỏ.
+- **Lỗi:** lỗi trước khi gửi header trả về đúng status (404, 403, 416 kèm `Content-Range`, 500). Lỗi sau khi đã gửi header thì đóng kết nối. Cả hai trường hợp đều được ghi log qua `FileLoggerService`.
+- **Trang xem Archify** (`GET /api/wiki/flows/:id/view`): HTML entrypoint được stream thay vì đọc cả vào RAM.
+  - Với `controls=zoom`, `HtmlHeadInjector` chèn style điều khiển zoom ngay trước `</head>` đầu tiên, kể cả khi `</head>` bị cắt giữa hai chunk.
+  - Nếu HTML đã có điều khiển, hoặc đã đọc quá 1 MB mà chưa thấy `</head>`, injector để HTML đi qua nguyên vẹn.
+  - Khi có chèn, response không có `Content-Length` và dùng chunked transfer.
+  - CSP `sandbox allow-scripts` được giữ nguyên.
+- **Backup** (`/api/wiki/database/export…`) vẫn stream như trước.
 
-## 6. Giới hạn
+`RequestLogInterceptor` ghi log khi response kết thúc, nên status trong log là status thật (206, 304, 416…). Các chunk `PUT`/`PATCH` tới `/api/uploads/` không được ghi log từng request.
+
+## 9. Dọn dẹp
+
+`UploadCleanupService` chạy khi backend khởi động và sau đó mỗi giờ một lần:
+
+- **Phiên upload:** xoá phiên không hoạt động quá 24 giờ và không có lease, dù đã upload xong hay chưa. Tuổi của phiên tính theo lần ghi mới nhất, nên phiên đang nhận chunk không bị xoá. File `.json` bị xoá trước, rồi đến `.bin`.
+- **File mồ côi:** xoá `.bin` không có `.json` đi kèm và ngược lại, nếu cũ hơn 24 giờ. Lỗi `ENOENT` được bỏ qua. Mỗi File được xử lý riêng, nên một lỗi không làm hỏng cả lượt.
+- **File staging của Archify (chỉ chạy khi khởi động):** xoá `flows/.<id>.<op>.staged|extracting|archify` cũ hơn 1 giờ mà không có bản ghi trong DB, tức phần còn lại sau một lần backend bị sập.
+
+Ngoài ra, mỗi lần backend khởi động, `main.ts` gọi `clearStagedUploads()` để xoá các File tạm `.part` mà route multipart còn để lại.
+
+## 10. Giới hạn và timeout
 
 | Giới hạn | Giá trị | Áp dụng ở |
 |---|---|---|
-| Kích thước upload | 512 MB | Multer `limits.fileSize`, service, `ZipService` |
-| Markdown | 2 MB | `validateMarkdownContent` |
+| Kích thước upload Archify, tài liệu | 512 MB | admission, Multer, service, `ZipService` |
+| Markdown | 2 MB | admission, `validateMarkdownContent` |
+| Chunk do client gửi | 4 MiB (server nhận tối đa 8 MiB) | `/api/uploads` |
+| Upload đang chạy | 2 mỗi admin, 3 toàn server | admission |
+| Chỗ trống tối thiểu còn lại | `size + 200 MB + 512 MB` | admission |
 | Tổng dung lượng giải nén Archify | 200 MB | central directory và từng entry |
 | Số entry ZIP | 5.000 | central directory |
-| Central directory | 32 MB | `ZipService` |
 | `candidate.json` | 5 MB | `ZipService` |
-| Thao tác Archify đồng thời | 1 | `ExpensiveOperationGate` (409 nếu bận) |
+| HTML trả về khi xem trước | 5 MB | `MAX_PREVIEW_HTML_BYTES` |
+| Thao tác Archify hoặc backup đồng thời | 1 | `ExpensiveOperationGate` (409 `OPERATION_BUSY`) |
+| Phiên upload không hoạt động | 24 giờ | `UploadCleanupService` |
+| `keepAliveTimeout` / `headersTimeout` của server | 95 s / 100 s | `main.ts` (dài hơn thời gian giữ kết nối rảnh của Traefik) |
+| Timeout request thường / thao tác dài ở client | 15 s / 10 phút | `lib/wiki-api.ts` |
 
-## 7. Bộ nhớ đo được
+## 11. Bộ nhớ và dung lượng đĩa
 
-Đo RSS cao nhất của backend khi chạy thật, so với bản trước khi chuyển sang stream:
+Đo RSS cao nhất của backend khi chạy thật, so với bản cũ đọc toàn bộ File vào RAM:
 
 | Kịch bản | Trước | Sau |
 |---|---|---|
@@ -175,4 +239,8 @@ Sao lưu (`/wiki/database/export...`) vốn đã stream từ trước. Trang xem
 | 2 Archify 180 MB upload lần lượt | 948 MB | 206 MB |
 | 3 PDF 400 MB download song song | 1.969 MB | 214 MB |
 
-Lúc rảnh, backend dùng khoảng 120 MB. Khi upload, dung lượng chiếm thêm nằm trên **đĩa**: tối đa bằng kích thước File tạm trong `.uploads/` cho tới khi được chuyển vào kho hoặc bị xoá. Khi định cỡ ổ chứa `WIKIEXPLORER_DATA_DIR`, cần chừa chỗ cho các File tạm của những lần upload diễn ra cùng lúc.
+Lúc rảnh, backend dùng khoảng 120 MB. Khi upload, phần dung lượng tăng thêm nằm trên **đĩa**. Khi chọn kích thước ổ chứa `WIKIEXPLORER_DATA_DIR`, cần chừa chỗ cho:
+
+- các phiên upload đang chạy hoặc chưa được dùng (tối đa 24 giờ);
+- File tạm của route multipart;
+- khoảng dự phòng `200 MB + 512 MB` mà admission yêu cầu.
