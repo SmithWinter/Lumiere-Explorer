@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { showWikiToast } from "@/lib/wiki-notifications";
 import type { WikiTrashData } from "@/lib/wiki-types";
@@ -37,11 +37,7 @@ export function useTrashActions({
     setBusyKey(key);
     try {
       for (const row of selectedRows) {
-        await apiRequest(`/wiki/trash/restore`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: row.kind, id: row.id }),
-        });
+        await apiCall("post", "/wiki/trash/restore", { body: { kind: row.kind, id: row.id } });
       }
       const nextData = await loadTrash();
       setSelectedTrashKeys(new Set());
@@ -76,10 +72,10 @@ export function useTrashActions({
     try {
       if (selectedRows) {
         for (const row of selectedRows) {
-          await apiRequest(`/wiki/trash/items/${row.kind}/${encodeURIComponent(row.id)}`, { method: "DELETE" });
+          await apiCall("delete", "/wiki/trash/items/{kind}/{id}", { path: { kind: row.kind, id: row.id } });
         }
       } else {
-        await apiRequest("/wiki/trash", { method: "DELETE" });
+        await apiCall("delete", "/wiki/trash");
       }
       const nextData = await loadTrash();
       setSelectedTrashKeys(new Set());

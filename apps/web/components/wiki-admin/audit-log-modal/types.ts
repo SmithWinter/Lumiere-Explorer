@@ -1,4 +1,5 @@
-import type { WikiAuditEntityKind, WikiAuditItem } from "@/lib/wiki-types";
+import type { WikiAuditList } from "@lumiere/contracts";
+import type { WikiAuditEntityKind } from "@/lib/wiki-types";
 
 export type AuditLogModalProps = {
   entityKind?: WikiAuditEntityKind;
@@ -8,12 +9,7 @@ export type AuditLogModalProps = {
   page?: boolean;
 };
 
-export type AuditPageResponse = {
-  page: number;
-  limit: number;
-  total: number;
-  items: WikiAuditItem[];
-};
+export type AuditPageResponse = WikiAuditList;
 
 export type AuditFilterSelectProps = {
   value: string;

@@ -47,7 +47,7 @@ export class WikiArchifyController {
 
   @Post("flows")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
-  @ApiMultipartBody(CreateFlowDto, "file")
+  @ApiMultipartBody(CreateFlowDto, "file", { json: true })
   @ApiCreatedResponse({ type: WikiFlowResponseDto })
   @ApiErrorResponses(400, 403, 409, 413, 429, 503, 507)
   @UploadAdmission("archify")
@@ -70,7 +70,7 @@ export class WikiArchifyController {
 
   @Post("flows/inspect")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
-  @ApiMultipartBody(UploadReferenceDto, "file")
+  @ApiMultipartBody(UploadReferenceDto, "file", { json: true })
   @ApiCreatedResponse({ type: FlowInspectionResponseDto })
   @ApiErrorResponses(400, 403, 413, 429, 503, 507)
   @UploadAdmission("archify")
@@ -93,7 +93,7 @@ export class WikiArchifyController {
 
   @Put("flows/:id")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
-  @ApiMultipartBody(UploadReferenceDto, "file")
+  @ApiMultipartBody(UploadReferenceDto, "file", { json: true })
   @ApiOkResponse({ type: WikiFlowResponseDto })
   @ApiErrorResponses(400, 403, 404, 409, 413, 429, 503, 507)
   @UploadAdmission("archify")

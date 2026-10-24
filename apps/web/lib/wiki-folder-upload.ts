@@ -1,5 +1,5 @@
 import type { FolderUploadProgress, FolderUploadProgressItem } from "@lumiere/contracts";
-import { LONG_OPERATION_TIMEOUT_MS, apiRequest } from "@/lib/wiki-api";
+import { LONG_OPERATION_TIMEOUT_MS, apiCall } from "@/lib/wiki-api";
 import type { WikiFolderDropManifest } from "@/lib/wiki-folder-drop";
 import { retryWhileOperationBusy } from "@/lib/wiki-operation-busy";
 import { forgetUpload, releaseUpload, uploadResumable, type UploadProgress } from "@/lib/wiki-upload";
@@ -52,10 +52,8 @@ export async function createFolderUploadJob(
   signal?: AbortSignal,
 ) {
   const entries = clientEntries(manifest);
-  const response = await apiRequest<{ progress: FolderUploadProgress }>("/wiki/folder-upload-jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  const response = await apiCall("post", "/wiki/folder-upload-jobs", {
+    body: {
       targetCategoryId,
       overwrite,
       items: entries.map(({ clientId, relativePath, sizeBytes, eligible, skipReason }) => ({
@@ -65,8 +63,8 @@ export async function createFolderUploadJob(
         eligible,
         ...(skipReason ? { skipReason } : {}),
       })),
-    }),
-    signal,
+    },
+    init: { signal },
   });
   return { ...response, entries };
 }
@@ -85,16 +83,11 @@ async function uploadFolderItem(
   });
   try {
     const response = await retryWhileOperationBusy(
-      () => apiRequest<{ progress: FolderUploadProgress }>(
-        `/wiki/folder-upload-jobs/${encodeURIComponent(jobId)}/items/${encodeURIComponent(item.itemId)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ uploadId }),
-          signal: callbacks.signal,
-          timeoutMs: LONG_OPERATION_TIMEOUT_MS,
-        },
-      ),
+      () => apiCall("post", "/wiki/folder-upload-jobs/{jobId}/items/{itemId}", {
+        path: { jobId, itemId: item.itemId },
+        body: { uploadId },
+        init: { signal: callbacks.signal, timeoutMs: LONG_OPERATION_TIMEOUT_MS },
+      }),
       { signal: callbacks.signal, onWaiting: callbacks.onWaiting },
     );
     forgetUpload(uploadId);
@@ -106,10 +99,10 @@ async function uploadFolderItem(
 }
 
 export async function fetchFolderUploadProgress(jobId: string, signal?: AbortSignal) {
-  const response = await apiRequest<{ progress: FolderUploadProgress }>(
-    `/wiki/folder-upload-jobs/${encodeURIComponent(jobId)}/progress`,
-    { signal },
-  );
+  const response = await apiCall("get", "/wiki/folder-upload-jobs/{jobId}/progress", {
+    path: { jobId },
+    init: { signal },
+  });
   return response.progress;
 }
 

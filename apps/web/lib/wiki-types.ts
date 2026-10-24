@@ -42,7 +42,14 @@ export type WikiSelectionItem = {
   id: string;
 };
 
+/** Only folders and Archify files can be copied or moved; the paste API rejects documents. */
+export type WikiClipboardItem = WikiSelectionItem & { kind: "category" | "flow" };
+
 export type WikiClipboardState = {
   mode: "copy" | "cut";
-  items: WikiSelectionItem[];
+  items: WikiClipboardItem[];
 };
+
+export function isWikiClipboardItem(item: WikiSelectionItem): item is WikiClipboardItem {
+  return item.kind !== "document";
+}

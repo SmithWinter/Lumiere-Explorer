@@ -7,7 +7,7 @@ import type { WikiReaderTarget, WikiUser } from "@/lib/wiki-types";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 import type { WikiAdminCommandRequest } from "@/components/wiki-admin/admin-command-center";
 import type { WikiConfirmRequest } from "@/components/wiki-confirm-modal";
-import { apiRequest } from "@/lib/wiki-api";
+import { apiCall } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 
 type UseReturnToLoginOptions = {
@@ -60,7 +60,7 @@ export function useLogout({ returnToLogin, setEmail }: UseLogoutOptions) {
   const handleLogout = async () => {
     dismissWikiToasts();
     try {
-      await apiRequest<{ ok: true }>("/auth/logout", { method: "POST" });
+      await apiCall("post", "/auth/logout");
       returnToLogin();
       setEmail("");
       showWikiToast("Bạn đã đăng xuất khỏi Lumiere Explorer.", "success");

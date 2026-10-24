@@ -32,7 +32,7 @@ export class FolderUploadController {
   @Post(":jobId/items/:itemId")
   @UseGuards(MultipartUploadAdmissionGuard)
   @UploadAdmission("document")
-  @ApiMultipartBody(UploadReferenceDto, "file")
+  @ApiMultipartBody(UploadReferenceDto, "file", { json: true })
   @ApiCreatedResponse({ type: FolderUploadProgressResponseDto })
   @ApiErrorResponses(400, 404, 409, 413, 429, 503, 507)
   @UseInterceptors(FileInterceptor("file", {

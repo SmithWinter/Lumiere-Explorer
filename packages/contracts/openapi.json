@@ -1327,6 +1327,7 @@
           "categoryId": {
             "maxLength": 120,
             "minLength": 1,
+            "nullable": true,
             "type": "string"
           },
           "title": {
@@ -2868,7 +2869,14 @@
     "/api/uploads/{id}": {
       "get": {
         "operationId": "UploadsController_notAllowed",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {}
+          }
+        ],
         "responses": {
           "401": {
             "content": {
@@ -3709,6 +3717,24 @@
         "parameters": [],
         "requestBody": {
           "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InspectBackupDto"
+                  },
+                  {
+                    "properties": {
+                      "file": {
+                        "format": "binary",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "allOf": [
@@ -3894,6 +3920,24 @@
         "parameters": [],
         "requestBody": {
           "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UploadDocumentDto"
+                  },
+                  {
+                    "properties": {
+                      "file": {
+                        "format": "binary",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "allOf": [
@@ -4293,6 +4337,24 @@
         "parameters": [],
         "requestBody": {
           "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateFlowDto"
+                  },
+                  {
+                    "properties": {
+                      "file": {
+                        "format": "binary",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "allOf": [
@@ -4422,6 +4484,24 @@
         "parameters": [],
         "requestBody": {
           "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UploadReferenceDto"
+                  },
+                  {
+                    "properties": {
+                      "file": {
+                        "format": "binary",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "allOf": [
@@ -4706,6 +4786,24 @@
         ],
         "requestBody": {
           "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UploadReferenceDto"
+                  },
+                  {
+                    "properties": {
+                      "file": {
+                        "format": "binary",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "allOf": [
@@ -5137,6 +5235,24 @@
         ],
         "requestBody": {
           "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UploadReferenceDto"
+                  },
+                  {
+                    "properties": {
+                      "file": {
+                        "format": "binary",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "allOf": [
@@ -5620,6 +5736,19 @@
             "name": "id",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "category",
+                "flow",
+                "document"
+              ],
               "type": "string"
             }
           }

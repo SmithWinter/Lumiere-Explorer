@@ -1,3 +1,5 @@
+import type { paths } from "@lumiere/contracts";
+
 // Relative import with the .ts extension keeps this file loadable by `node --test` (see test:unit).
 import { normalizeWikiErrorMessage, UNKNOWN_LUMIERE_ERROR_MESSAGE } from "./wiki-errors.ts";
 
@@ -137,4 +139,79 @@ export async function apiText(url: string, init?: RequestInit) {
     }
     return body;
   }, LUMIERE_API_TIMEOUT_MS);
+}
+
+type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
+
+/** Paths of the contract, without the global `/api` prefix, that answer `M`. */
+export type ApiRoute<M extends HttpMethod> = {
+  [K in keyof paths]: paths[K] extends Record<M, object> ? (K extends `/api${infer Route}` ? Route : never) : never;
+}[keyof paths];
+
+type ApiOperation<M extends HttpMethod, R extends ApiRoute<M>> = paths[`/api${R}` & keyof paths][M];
+
+type JsonContent<T> = T extends { content: { "application/json": infer Body } } ? Body : void;
+
+/** Body of the 200 or 201 response; void when the route answers without JSON. */
+export type ApiResponse<M extends HttpMethod, R extends ApiRoute<M>> = ApiOperation<M, R> extends { responses: infer Responses }
+  ? Responses extends { 200: infer Ok } ? JsonContent<Ok> : Responses extends { 201: infer Created } ? JsonContent<Created> : void
+  : never;
+
+type PathParams<O> = O extends { parameters: { path: infer Params } } ? Params : never;
+type QueryParams<O> = O extends { parameters: { query?: infer Query } } ? NonNullable<Query> : never;
+type JsonBody<O> = O extends { requestBody?: { content: { "application/json": infer Body } } } ? Body : never;
+
+type ApiCallOptions<O> = ([PathParams<O>] extends [never] ? { path?: never } : { path: PathParams<O> }) & {
+  query?: QueryParams<O>;
+  /** JSON body, or FormData for multipart routes. */
+  body?: JsonBody<O> | FormData;
+  init?: Omit<ApiRequestInit, "method" | "body">;
+};
+
+type ApiCallArgs<O> = [PathParams<O>] extends [never] ? [options?: ApiCallOptions<O>] : [options: ApiCallOptions<O>];
+
+/** Builds the request path: `{name}` segments filled and encoded, empty query values dropped. */
+export function apiRoutePath(route: string, path?: Record<string, string | number>, query?: object) {
+  const filled = route.replace(/\{(\w+)\}/g, (_, name: string) => {
+    const value = path?.[name];
+    if (value === undefined) {
+      throw new Error(`Missing path parameter "${name}" for ${route}`);
+    }
+    return encodeURIComponent(String(value));
+  });
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null && value !== "") {
+      search.set(name, String(value));
+    }
+  }
+  const queryString = search.toString();
+  return queryString ? `${filled}?${queryString}` : filled;
+}
+
+/**
+ * Calls a route of the generated contract. The route, its path and query parameters, the JSON body and the
+ * result are all checked against `@lumiere/contracts`, so a backend change that breaks a call fails typecheck.
+ */
+export function apiCall<M extends HttpMethod, R extends ApiRoute<M>>(
+  method: M,
+  route: R,
+  ...[options]: ApiCallArgs<ApiOperation<M, R>>
+): Promise<ApiResponse<M, R>> {
+  const { path, query, body, init } = (options ?? {}) as {
+    path?: Record<string, string | number>;
+    query?: object;
+    body?: unknown;
+    init?: ApiRequestInit;
+  };
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+  return apiRequest<ApiResponse<M, R>>(apiRoutePath(route, path, query), {
+    ...init,
+    method: method.toUpperCase(),
+    ...(body === undefined
+      ? {}
+      : isForm
+        ? { body: body as FormData }
+        : { headers: { "Content-Type": "application/json", ...init?.headers }, body: JSON.stringify(body) }),
+  });
 }

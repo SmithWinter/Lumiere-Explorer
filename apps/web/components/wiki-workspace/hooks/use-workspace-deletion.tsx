@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast, type WikiToastTone } from "@/lib/wiki-notifications";
 import { invalidateWikiSearchCache, wikiQueryKeys } from "@/lib/wiki-queries";
@@ -113,22 +113,13 @@ export function useWorkspaceDeletion({
         let nextData = data;
         for (const item of itemsToDelete) {
           if (item.kind === "category") {
-            const result = await apiRequest<WikiApiData & { deletedCategoryId: string }>(
-              "/wiki/categories/" + encodeURIComponent(item.id),
-              { method: "DELETE" },
-            );
+            const result = await apiCall("delete", "/wiki/categories/{id}", { path: { id: item.id } });
             nextData = result;
           } else if (item.kind === "flow") {
-            const result = await apiRequest<WikiApiData & { deletedFlowId: string }>(
-              "/wiki/flows/" + encodeURIComponent(item.id),
-              { method: "DELETE" },
-            );
+            const result = await apiCall("delete", "/wiki/flows/{id}", { path: { id: item.id } });
             nextData = result;
           } else {
-            const result = await apiRequest<WikiApiData & { deletedDocumentId: string }>(
-              "/wiki/documents/" + encodeURIComponent(item.id),
-              { method: "DELETE" },
-            );
+            const result = await apiCall("delete", "/wiki/documents/{id}", { path: { id: item.id } });
             nextData = result;
           }
         }
@@ -184,10 +175,7 @@ export function useWorkspaceDeletion({
       dismissWikiToasts();
       setDirectoryMutationBusy(true);
       try {
-        const result = await apiRequest<WikiApiData & { deletedCategoryId: string }>(
-          `/wiki/categories/${encodeURIComponent(category.id)}`,
-          { method: "DELETE" },
-        );
+        const result = await apiCall("delete", "/wiki/categories/{id}", { path: { id: category.id } });
         queryClient.setQueryData(wikiQueryKeys.workspace, result);
         setHasTrashItems(true);
         void invalidateWikiSearchCache(queryClient);
@@ -227,10 +215,7 @@ export function useWorkspaceDeletion({
       dismissWikiToasts();
       setDirectoryMutationBusy(true);
       try {
-        const result = await apiRequest<WikiApiData & { deletedFlowId: string }>(
-          `/wiki/flows/${encodeURIComponent(flow.id)}`,
-          { method: "DELETE" },
-        );
+        const result = await apiCall("delete", "/wiki/flows/{id}", { path: { id: flow.id } });
         queryClient.setQueryData(wikiQueryKeys.workspace, result);
         setHasTrashItems(true);
         void invalidateWikiSearchCache(queryClient);
@@ -265,10 +250,7 @@ export function useWorkspaceDeletion({
       dismissWikiToasts();
       setDirectoryMutationBusy(true);
       try {
-        const result = await apiRequest<WikiApiData & { deletedDocumentId: string }>(
-          `/wiki/documents/${encodeURIComponent(document.id)}`,
-          { method: "DELETE" },
-        );
+        const result = await apiCall("delete", "/wiki/documents/{id}", { path: { id: document.id } });
         queryClient.setQueryData(wikiQueryKeys.workspace, result);
         setHasTrashItems(true);
         void invalidateWikiSearchCache(queryClient);

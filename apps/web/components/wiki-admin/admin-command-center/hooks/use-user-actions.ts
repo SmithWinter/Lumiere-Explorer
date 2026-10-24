@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
 import { updateManagedUsersQuery, useManagedUsersQuery } from "@/lib/wiki-queries";
@@ -39,10 +39,8 @@ export function useUserActions(context: AdminActionContext, enabled: boolean) {
     dismissWikiToasts();
     setWorkspaceBusy(true);
     try {
-      const result = await apiRequest<{ user: WikiManagedUser }>("/auth/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: normalizedEmail, role }),
+      const result = await apiCall("post", "/auth/users", {
+        body: { email: normalizedEmail, role },
       });
       updateManagedUsersQuery(queryClient, (current) => ({
         users: [result.user, ...current.users.filter((user) => user.id !== result.user.id)],
@@ -77,10 +75,9 @@ export function useUserActions(context: AdminActionContext, enabled: boolean) {
     dismissWikiToasts();
     setWorkspaceBusy(true);
     try {
-      const result = await apiRequest<{ user: WikiManagedUser }>(`/auth/users/${encodeURIComponent(user.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role }),
+      const result = await apiCall("patch", "/auth/users/{id}", {
+        path: { id: user.id },
+        body: { role },
       });
       updateManagedUsersQuery(queryClient, (current) => ({
         users: current.users.map((item) => item.id === result.user.id ? result.user : item),
@@ -107,9 +104,7 @@ export function useUserActions(context: AdminActionContext, enabled: boolean) {
       dismissWikiToasts();
       setWorkspaceBusy(true);
       try {
-        const result = await apiRequest<{ deleted: true; userId: string; email: string }>(`/auth/users/${encodeURIComponent(user.id)}`, {
-          method: "DELETE",
-        });
+        const result = await apiCall("delete", "/auth/users/{id}", { path: { id: user.id } });
         updateManagedUsersQuery(queryClient, (current) => ({
           users: current.users.filter((item) => item.id !== result.userId),
         }));

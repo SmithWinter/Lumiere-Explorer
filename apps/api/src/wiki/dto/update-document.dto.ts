@@ -9,5 +9,5 @@ export class UpdateDocumentDto {
   @IsOptional()
   @IsString({ message: "Folder của File phải là chuỗi hợp lệ." })
   @Length(1, 120, { message: "Folder của File không hợp lệ." })
-  categoryId?: string;
+  categoryId?: string | null;
 }

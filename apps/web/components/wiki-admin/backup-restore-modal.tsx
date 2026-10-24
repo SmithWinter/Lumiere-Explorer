@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AdminCommandModal } from "@/components/wiki-admin/admin-command-modal";
 import { UploadTransferProgress } from "@/components/wiki-admin/upload-transfer-progress";
-import { ApiRequestError, LONG_OPERATION_TIMEOUT_MS, apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { ApiRequestError, LONG_OPERATION_TIMEOUT_MS, apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { operationBusyMessage, retryWhileOperationBusy } from "@/lib/wiki-operation-busy";
 import { showWikiToast } from "@/lib/wiki-notifications";
@@ -117,11 +117,9 @@ export function BackupRestoreModal({ currentData, onClose, onSuccess, onUnauthor
     setError(null);
     try {
       const uploadId = await uploadBackup(candidateFile);
-      const result = await retryWhileOperationBusy(() => apiRequest<BackupInspectResponse>("/wiki/database/inspect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uploadId, ...(candidatePassword ? { password: candidatePassword } : {}) }),
-        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+      const result = await retryWhileOperationBusy(() => apiCall("post", "/wiki/database/inspect", {
+        body: { uploadId, ...(candidatePassword ? { password: candidatePassword } : {}) },
+        init: { timeoutMs: LONG_OPERATION_TIMEOUT_MS },
       }), { onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
       // A successful inspect hands the upload over to the server, which releases it.
       forgetUpload(uploadId);
@@ -173,11 +171,9 @@ export function BackupRestoreModal({ currentData, onClose, onSuccess, onUnauthor
     setBusy(true);
     setError(null);
     try {
-      const result = await apiRequest<BackupRestoreSummary>("/wiki/database/restore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ previewToken: preview.previewToken }),
-        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+      const result = await apiCall("post", "/wiki/database/restore", {
+        body: { previewToken: preview.previewToken },
+        init: { timeoutMs: LONG_OPERATION_TIMEOUT_MS },
       });
       onSuccess(result);
       onClose();

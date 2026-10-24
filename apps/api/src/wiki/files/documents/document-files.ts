@@ -401,7 +401,7 @@ export class DocumentFiles {
     }
   }
 
-  private normalizeDocumentCategoryId(value: string | undefined) {
+  private normalizeDocumentCategoryId(value: string | null | undefined) {
     const categoryId = value?.trim() || null;
     if (!categoryId) {
       return null;

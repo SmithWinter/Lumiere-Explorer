@@ -1,18 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
 import { clearWikiQueryCache } from "@/lib/wiki-queries";
 import type { WikiUser } from "@/lib/wiki-types";
 import { emailValidationMessage, normalizeEmailInput } from "@/lib/wiki-validation";
-
-type OtpResponse = {
-  expiresInSeconds: number;
-  resendAvailableInSeconds: number;
-  devCode?: string;
-};
 
 type UseOtpLoginOptions = {
   /** Called with the signed-in user once the code has been verified. */
@@ -79,11 +73,7 @@ export function useOtpLogin({ onAuthenticated, onSessionEnded }: UseOtpLoginOpti
     setEmail(normalizedEmail);
     setAuthBusy(true);
     try {
-      const result = await apiRequest<OtpResponse>("/auth/request-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: normalizedEmail }),
-      });
+      const result = await apiCall("post", "/auth/request-otp", { body: { email: normalizedEmail } });
       setOtpRequested(true);
       setOtp("");
       startResendCooldown(result.resendAvailableInSeconds);
@@ -116,11 +106,7 @@ export function useOtpLogin({ onAuthenticated, onSessionEnded }: UseOtpLoginOpti
     setEmail(normalizedEmail);
     setAuthBusy(true);
     try {
-      const result = await apiRequest<OtpResponse>("/auth/request-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: normalizedEmail }),
-      });
+      const result = await apiCall("post", "/auth/request-otp", { body: { email: normalizedEmail } });
       setOtp("");
       setOtpRequested(true);
       startResendCooldown(result.resendAvailableInSeconds);
@@ -155,11 +141,7 @@ export function useOtpLogin({ onAuthenticated, onSessionEnded }: UseOtpLoginOpti
     setEmail(normalizedEmail);
     setAuthBusy(true);
     try {
-      const result = await apiRequest<{ user: WikiUser }>("/auth/verify-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: normalizedEmail, code: normalizedOtp }),
-      });
+      const result = await apiCall("post", "/auth/verify-otp", { body: { email: normalizedEmail, code: normalizedOtp } });
       clearWikiQueryCache(queryClient);
       setOtp("");
       setOtpRequested(false);

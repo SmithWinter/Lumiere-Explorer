@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 
-import { apiRequest, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
 import type { WikiUser } from "@/lib/wiki-types";
@@ -89,10 +89,7 @@ export function useProfileForm({ session, onSessionChange, onSessionEnded }: Use
 
     setSaving(true);
     try {
-      const result = await apiRequest<{ user: WikiUser }>("/auth/profile", {
-        method: "PATCH",
-        body: formData,
-      });
+      const result = await apiCall("patch", "/auth/profile", { body: formData });
       onSessionChange(result.user);
       setDisplayName(result.user.displayName);
       setDepartment(result.user.department ?? "");

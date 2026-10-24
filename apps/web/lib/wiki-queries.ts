@@ -3,9 +3,9 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
-import { apiRequest } from "@/lib/wiki-api";
+import { apiCall } from "@/lib/wiki-api";
 import type { WikiApiData, WikiManagedUser } from "@/lib/wiki-types";
-import type { WikiSearchApiResponse } from "@/lib/wiki-search";
+import type { WikiSearchItem } from "@lumiere/contracts";
 
 export const wikiQueryKeys = {
   workspace: ["wiki", "workspace"] as const,
@@ -14,11 +14,11 @@ export const wikiQueryKeys = {
 };
 
 export function fetchWikiWorkspace(signal?: AbortSignal) {
-  return apiRequest<WikiApiData>("/wiki", { signal });
+  return apiCall("get", "/wiki", { init: { signal } });
 }
 
 export function fetchManagedUsers(signal?: AbortSignal) {
-  return apiRequest<{ users: WikiManagedUser[] }>("/auth/users", { signal });
+  return apiCall("get", "/auth/users", { init: { signal } });
 }
 
 export function useWikiWorkspaceQuery(enabled: boolean) {
@@ -39,19 +39,15 @@ export function useManagedUsersQuery(enabled: boolean) {
 
 export function useWikiSearchQuery(
   query: string,
-  options: { enabled: boolean; page?: number; kind?: string; categoryId?: string } = { enabled: false },
+  options: { enabled: boolean; page?: number; kind?: WikiSearchItem["kind"]; categoryId?: string } = { enabled: false },
 ) {
   const page = options.page ?? 1;
-  const params = new URLSearchParams({ q: query, page: String(page), limit: "20" });
-  if (options.kind) {
-    params.set("kind", options.kind);
-  }
-  if (options.categoryId) {
-    params.set("categoryId", options.categoryId);
-  }
   return useQuery({
     queryKey: wikiQueryKeys.search(query, page, options.kind, options.categoryId),
-    queryFn: ({ signal }) => apiRequest<WikiSearchApiResponse>(`/wiki/search?${params.toString()}`, { signal }),
+    queryFn: ({ signal }) => apiCall("get", "/wiki/search", {
+      query: { q: query, page, limit: 20, kind: options.kind, categoryId: options.categoryId },
+      init: { signal },
+    }),
     enabled: options.enabled && Boolean(query),
     staleTime: 10_000,
   });

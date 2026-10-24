@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { apiText } from "@/lib/wiki-api";
+import { apiText, apiRoutePath, type ApiRoute } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { showWikiToast } from "@/lib/wiki-notifications";
 import type { WikiDocument } from "@/lib/wiki-types";
@@ -27,7 +27,10 @@ export function useDocumentContent(document: WikiDocument | null) {
     const controller = new AbortController();
     setContentLoading(true);
     setContentError(null);
-    void apiText(`/wiki/documents/${encodeURIComponent(document.id)}/content`, { signal: controller.signal })
+    void apiText(
+      apiRoutePath("/wiki/documents/{id}/content" satisfies ApiRoute<"get">, { id: document.id }),
+      { signal: controller.signal },
+    )
       .then(setMarkdown)
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {

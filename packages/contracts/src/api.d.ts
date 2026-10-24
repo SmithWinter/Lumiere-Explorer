@@ -961,7 +961,7 @@ export interface components {
             label: string;
         };
         UpdateDocumentDto: {
-            categoryId?: string;
+            categoryId?: string | null;
             title: string;
         };
         UpdateFlowDetailsDto: {
@@ -1741,7 +1741,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: unknown;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2371,6 +2373,10 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["InspectBackupDto"] & {
+                    /** Format: binary */
+                    file?: string;
+                };
                 "multipart/form-data": components["schemas"]["InspectBackupDto"] & {
                     /** Format: binary */
                     file?: string;
@@ -2510,6 +2516,10 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["UploadDocumentDto"] & {
+                    /** Format: binary */
+                    file?: string;
+                };
                 "multipart/form-data": components["schemas"]["UploadDocumentDto"] & {
                     /** Format: binary */
                     file?: string;
@@ -2806,6 +2816,10 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["CreateFlowDto"] & {
+                    /** Format: binary */
+                    file?: string;
+                };
                 "multipart/form-data": components["schemas"]["CreateFlowDto"] & {
                     /** Format: binary */
                     file?: string;
@@ -2904,6 +2918,10 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["UploadReferenceDto"] & {
+                    /** Format: binary */
+                    file?: string;
+                };
                 "multipart/form-data": components["schemas"]["UploadReferenceDto"] & {
                     /** Format: binary */
                     file?: string;
@@ -2995,6 +3013,10 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["UploadReferenceDto"] & {
+                    /** Format: binary */
+                    file?: string;
+                };
                 "multipart/form-data": components["schemas"]["UploadReferenceDto"] & {
                     /** Format: binary */
                     file?: string;
@@ -3422,6 +3444,10 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["UploadReferenceDto"] & {
+                    /** Format: binary */
+                    file?: string;
+                };
                 "multipart/form-data": components["schemas"]["UploadReferenceDto"] & {
                     /** Format: binary */
                     file?: string;
@@ -3759,6 +3785,7 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+                kind: "category" | "flow" | "document";
             };
             cookie?: never;
         };

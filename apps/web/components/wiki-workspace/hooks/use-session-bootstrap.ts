@@ -1,7 +1,7 @@
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { showWikiToast } from "@/lib/wiki-notifications";
 import type { WikiUser } from "@/lib/wiki-types";
@@ -34,7 +34,7 @@ export function useSessionBootstrap({
 
     void (async () => {
       try {
-        const result = await apiRequest<{ user: WikiUser | null }>("/auth/session", { signal: requestController.signal });
+        const result = await apiCall("get", "/auth/session", { init: { signal: requestController.signal } });
         if (cancelled) {
           return;
         }

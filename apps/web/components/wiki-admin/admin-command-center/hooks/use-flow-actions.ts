@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { type FlowDetailsUpdate } from "@/components/wiki-admin/flow-details-modal";
-import { LONG_OPERATION_TIMEOUT_MS, apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { LONG_OPERATION_TIMEOUT_MS, apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { archifyUploadErrorMessage, wikiErrorMessage } from "@/lib/wiki-errors";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
 import { operationBusyMessage, retryWhileOperationBusy } from "@/lib/wiki-operation-busy";
@@ -38,11 +38,9 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
 
   const handleInspectFlow = async (uploadId: string): Promise<FlowUploadInspection | null> => {
     try {
-      const result = await retryWhileOperationBusy(() => apiRequest<{ inspection: FlowUploadInspection }>("/wiki/flows/inspect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uploadId }),
-        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+      const result = await retryWhileOperationBusy(() => apiCall("post", "/wiki/flows/inspect", {
+        body: { uploadId },
+        init: { timeoutMs: LONG_OPERATION_TIMEOUT_MS },
       }), { onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
       return result.inspection;
     } catch (error) {
@@ -69,16 +67,14 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
     setWorkspaceBusy(true);
 
     try {
-      const result = await retryWhileOperationBusy(() => apiRequest<{ flow: UploadedFlow }>("/wiki/flows", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const result = await retryWhileOperationBusy(() => apiCall("post", "/wiki/flows", {
+        body: {
           title,
           uploadId: details.uploadId,
           ...(details.categoryId ? { categoryId: details.categoryId } : {}),
           ...(overwrite ? { overwrite: true } : {}),
-        }),
-        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+        },
+        init: { timeoutMs: LONG_OPERATION_TIMEOUT_MS },
       }), { onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
       updateWikiWorkspaceQuery(queryClient, (current) => ({
         ...current,
@@ -118,21 +114,18 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
       replacementControllerRef.current = controller;
       let uploadId: string | null = null;
       try {
-        uploadId = (await uploadResumable(nextFile, {
+        const { uploadId: finishedUploadId } = await uploadResumable(nextFile, {
           kind: "archify",
           signal: controller.signal,
           onProgress: (progress) => setReplacementTransfer({ fileName: nextFile.name, progress }),
-        })).uploadId;
+        });
+        uploadId = finishedUploadId;
         setReplacementTransfer(null);
-        const result = await retryWhileOperationBusy(() => apiRequest<{ flow: UploadedFlow }>(
-          `/wiki/flows/${encodeURIComponent(flow.id)}`,
-          {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ uploadId }),
-            timeoutMs: LONG_OPERATION_TIMEOUT_MS,
-          },
-        ), { signal: controller.signal, onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
+        const result = await retryWhileOperationBusy(() => apiCall("put", "/wiki/flows/{id}", {
+          path: { id: flow.id },
+          body: { uploadId: finishedUploadId },
+          init: { timeoutMs: LONG_OPERATION_TIMEOUT_MS },
+        }), { signal: controller.signal, onWaiting: (delayMs) => showWikiToast(operationBusyMessage(delayMs), "info") });
         forgetUpload(uploadId);
         updateWikiWorkspaceQuery(queryClient, (current) => ({
           ...current,
@@ -186,14 +179,10 @@ export function useFlowActions(context: AdminActionContext, selectedFlowId: stri
     dismissWikiToasts();
     setWorkspaceBusy(true);
     try {
-      const result = await apiRequest<{ flow: UploadedFlow }>(
-        `/wiki/flows/${encodeURIComponent(flow.id)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title, categoryId: details.categoryId }),
-        },
-      );
+      const result = await apiCall("patch", "/wiki/flows/{id}", {
+        path: { id: flow.id },
+        body: { title, categoryId: details.categoryId },
+      });
       updateWikiWorkspaceQuery(queryClient, (current) => ({
         ...current,
         flows: current.flows.map((item) => item.id === result.flow.id ? result.flow : item),

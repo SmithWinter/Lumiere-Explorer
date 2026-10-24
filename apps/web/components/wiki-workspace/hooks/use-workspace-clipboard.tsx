@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { categoryLabel } from "@/lib/wiki-formatters";
 import { dismissWikiToasts, showWikiToast, type WikiToastTone } from "@/lib/wiki-notifications";
 import { invalidateWikiSearchCache, invalidateWikiWorkspaceCache, wikiQueryKeys } from "@/lib/wiki-queries";
 import { getPasteBlockedReason, getPastePreviewEntries } from "@/lib/wiki-paste";
-import type { WikiApiData, WikiClipboardState } from "@/lib/wiki-types";
+import { isWikiClipboardItem, type WikiApiData, type WikiClipboardState } from "@/lib/wiki-types";
 import { useWikiWorkspaceStore } from "@/lib/wiki-workspace-store";
 import { PasteConfirmationDetails } from "@/components/wiki-workspace/confirmations/paste-confirmation-details";
 import { type WikiConfirmRequest } from "@/components/wiki-confirm-modal";
@@ -44,11 +44,12 @@ export function useWorkspaceClipboard({
     if (!isAdmin || selection.length === 0) {
       return;
     }
-    if (selection.some((item) => item.kind === "document")) {
+    const items = selection.filter(isWikiClipboardItem);
+    if (items.length !== selection.length) {
       showWikiToast("PDF, Markdown và hình ảnh hiện chưa hỗ trợ sao chép trong Finder.", "warning");
       return;
     }
-    copySelection(selection);
+    copySelection(items);
     void invalidateWikiWorkspaceCache(queryClient);
     showWikiToast("Đã chọn " + selection.length + " mục để sao chép. Mở thư mục đích rồi nhấn ⌘/Ctrl+V để xem xác nhận.", "success");
   };
@@ -57,11 +58,12 @@ export function useWorkspaceClipboard({
     if (!isAdmin || selection.length === 0) {
       return;
     }
-    if (selection.some((item) => item.kind === "document")) {
+    const items = selection.filter(isWikiClipboardItem);
+    if (items.length !== selection.length) {
       showWikiToast("PDF, Markdown và hình ảnh hiện chưa hỗ trợ di chuyển trong Finder.", "warning");
       return;
     }
-    cutSelection(selection);
+    cutSelection(items);
     void invalidateWikiWorkspaceCache(queryClient);
     showWikiToast("Đã chọn " + selection.length + " mục để di chuyển. Mở thư mục đích rồi nhấn ⌘/Ctrl+V để xem xác nhận.", "success");
   };
@@ -77,16 +79,12 @@ export function useWorkspaceClipboard({
     dismissWikiToasts();
     setDirectoryMutationBusy(true);
     try {
-      const result = await apiRequest<WikiApiData & {
-        paste: { mode: "copy" | "cut"; categoryCount: number; flowCount: number };
-      }>("/wiki/items/paste", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const result = await apiCall("post", "/wiki/items/paste", {
+        body: {
           mode: clipboardState.mode,
           items: clipboardState.items,
           destinationCategoryId,
-        }),
+        },
       });
       queryClient.setQueryData(wikiQueryKeys.workspace, result);
       void invalidateWikiWorkspaceCache(queryClient);

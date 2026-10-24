@@ -137,7 +137,7 @@ export class WikiBackupController {
   @Post("database/inspect")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
   @UploadAdmission("backup")
-  @ApiMultipartBody(InspectBackupDto, "file")
+  @ApiMultipartBody(InspectBackupDto, "file", { json: true })
   @ApiCreatedResponse({ type: BackupInspectResponseDto })
   @ApiErrorResponses(400, 413, 429, 503, 507)
   @UseInterceptors(FileInterceptor("file", {

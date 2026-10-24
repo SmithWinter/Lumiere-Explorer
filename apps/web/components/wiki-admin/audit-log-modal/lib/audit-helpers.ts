@@ -26,12 +26,14 @@ export const auditEntityKindOptions = [
 export const AUDIT_PAGE_SIZE = 30;
 export const AUDIT_POLL_INTERVAL_MS = 15_000;
 
-export function auditQueryParams(page: number, filterKind: WikiAuditEntityKind | "", entityId: string | undefined, action: string) {
-  const params = new URLSearchParams({ page: String(page), limit: String(AUDIT_PAGE_SIZE) });
-  if (filterKind) params.set("entityKind", filterKind);
-  if (entityId) params.set("entityId", entityId);
-  if (action) params.set("action", action);
-  return params;
+export function auditQuery(page: number, filterKind: WikiAuditEntityKind | "", entityId: string | undefined, action: string) {
+  return {
+    page,
+    limit: AUDIT_PAGE_SIZE,
+    entityKind: filterKind || undefined,
+    entityId: entityId || undefined,
+    action: action || undefined,
+  };
 }
 
 export function sortAuditItems(items: WikiAuditItem[]) {

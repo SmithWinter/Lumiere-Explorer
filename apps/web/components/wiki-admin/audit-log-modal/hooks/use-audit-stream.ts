@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-import { apiRequest } from "@/lib/wiki-api";
+import { apiCall } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import type { WikiAuditEntityKind, WikiAuditItem } from "@/lib/wiki-types";
 import {
   AUDIT_POLL_INTERVAL_MS,
-  auditQueryParams,
+  auditQuery,
   mergeAuditItems,
   scrollTerminalToLatest,
   sortAuditItems,
@@ -68,7 +68,7 @@ export function useAuditStream(entityKind: WikiAuditEntityKind | undefined, enti
 
     const loadInitial = async () => {
       try {
-        const result = await apiRequest<AuditPageResponse>(`/audit?${auditQueryParams(1, filterKind, entityId, action).toString()}`, { signal: controller.signal });
+        const result = await apiCall("get", "/audit", { query: auditQuery(1, filterKind, entityId, action), init: { signal: controller.signal } });
         if (!controller.signal.aborted) applyLatestPage(result, true);
       } catch (requestError: unknown) {
         if (!controller.signal.aborted) {
@@ -83,7 +83,7 @@ export function useAuditStream(entityKind: WikiAuditEntityKind | undefined, enti
     const pollLatest = async () => {
       if (!initialSettled || controller.signal.aborted) return;
       try {
-        const result = await apiRequest<AuditPageResponse>(`/audit?${auditQueryParams(1, filterKind, entityId, action).toString()}`, { signal: controller.signal });
+        const result = await apiCall("get", "/audit", { query: auditQuery(1, filterKind, entityId, action), init: { signal: controller.signal } });
         if (!controller.signal.aborted) applyLatestPage(result, false);
       } catch (requestError: unknown) {
         if (!controller.signal.aborted && itemsRef.current.length === 0) {
@@ -111,7 +111,7 @@ export function useAuditStream(entityKind: WikiAuditEntityKind | undefined, enti
     loadingOlderRef.current = true;
     setLoadingOlder(true);
     try {
-      const result = await apiRequest<AuditPageResponse>(`/audit?${auditQueryParams(pageNumber, filterKind, entityId, action).toString()}`);
+      const result = await apiCall("get", "/audit", { query: auditQuery(pageNumber, filterKind, entityId, action) });
       if (streamKeyRef.current !== requestedStreamKey) return;
       const nextItems = mergeAuditItems(itemsRef.current, result.items);
       itemsRef.current = nextItems;

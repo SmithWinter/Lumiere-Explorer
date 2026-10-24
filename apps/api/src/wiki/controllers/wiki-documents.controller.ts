@@ -43,7 +43,7 @@ export class WikiDocumentsController {
 
   @Post("documents")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
-  @ApiMultipartBody(UploadDocumentDto, "file")
+  @ApiMultipartBody(UploadDocumentDto, "file", { json: true })
   @ApiCreatedResponse({ type: WikiDocumentResponseDto })
   @ApiErrorResponses(400, 403, 409, 413, 429, 503, 507)
   @UploadAdmission("document")

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import { LONG_OPERATION_TIMEOUT_MS, apiRequest, apiUrl, isUnauthorizedError } from "@/lib/wiki-api";
+import { LONG_OPERATION_TIMEOUT_MS, apiCall, apiRoutePath, apiUrl, isUnauthorizedError, type ApiRoute } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { formatBytes } from "@/lib/wiki-formatters";
 import { dismissWikiToasts, showWikiToast } from "@/lib/wiki-notifications";
@@ -17,17 +17,14 @@ export function useBackupActions(context: AdminActionContext) {
     dismissWikiToasts();
     setWorkspaceBusy(true);
     try {
-      const prepared = await apiRequest<{
-        downloadToken: string;
-        fileName: string;
-        sizeBytes: number;
-      }>("/wiki/database/export/prepare", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileName, ...(password ? { password } : {}) }),
-        timeoutMs: LONG_OPERATION_TIMEOUT_MS,
+      const prepared = await apiCall("post", "/wiki/database/export/prepare", {
+        body: { fileName, ...(password ? { password } : {}) },
+        init: { timeoutMs: LONG_OPERATION_TIMEOUT_MS },
       });
-      window.location.assign(apiUrl(`/wiki/database/export/download/${encodeURIComponent(prepared.downloadToken)}`));
+      window.location.assign(apiUrl(apiRoutePath(
+        "/wiki/database/export/download/{token}" satisfies ApiRoute<"get">,
+        { token: prepared.downloadToken },
+      )));
       showWikiToast(`Đã chuẩn bị ${prepared.fileName} (${formatBytes(prepared.sizeBytes)}).`, "success");
       return true;
     } catch (error) {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { showWikiToast } from "@/lib/wiki-notifications";
 import type { WikiTrashData } from "@/lib/wiki-types";
@@ -14,7 +14,7 @@ export function useTrashData(onUnauthorized: (message: string) => void) {
   const loadTrash = async (): Promise<WikiTrashData | null> => {
     setLoading(true);
     try {
-      const nextData = await apiRequest<WikiTrashData>("/wiki/trash");
+      const nextData = await apiCall("get", "/wiki/trash");
       setData(nextData);
       return nextData;
     } catch (error) {

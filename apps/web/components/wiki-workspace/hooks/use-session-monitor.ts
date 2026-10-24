@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { showWikiToast } from "@/lib/wiki-notifications";
 import type { WikiUser } from "@/lib/wiki-types";
@@ -26,7 +26,7 @@ export function useSessionMonitor({ session, returnToLogin, refreshWorkspace }: 
     const requestController = new AbortController();
     const checkSession = async () => {
       try {
-        const result = await apiRequest<{ user: WikiUser | null }>("/auth/session", { signal: requestController.signal });
+        const result = await apiCall("get", "/auth/session", { init: { signal: requestController.signal } });
         sessionPollErrorShown.current = false;
         if (!result.user) {
           returnToLogin("Phiên đăng nhập đã bị kết thúc vì tài khoản này đăng nhập trên thiết bị khác.");

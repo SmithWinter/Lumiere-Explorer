@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, Post, UseGuards } from "@nestjs/common";
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
+import { ApiCreatedResponse, ApiOkResponse, ApiParam, ApiTags } from "@nestjs/swagger";
 import { AdminGuard } from "../../auth/admin.guard";
 import { AuthGuard } from "../../auth/auth.guard";
 import { CurrentUser } from "../../auth/current-user.decorator";
@@ -41,6 +41,7 @@ export class WikiTrashController {
 
   @Delete("trash/items/:kind/:id")
   @UseGuards(AuthGuard, AdminGuard)
+  @ApiParam({ name: "kind", enum: ["category", "flow", "document"] })
   @ApiOkResponse({ type: PurgeTrashItemResponseDto })
   @ApiErrorResponses(400, 404)
   async purgeTrashItem(

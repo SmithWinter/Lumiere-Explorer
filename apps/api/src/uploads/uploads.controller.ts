@@ -13,16 +13,7 @@ import {
   Res,
   UseGuards,
 } from "@nestjs/common";
-import {
-  ApiBody,
-  ApiConsumes,
-  ApiCreatedResponse,
-  ApiHeader,
-  ApiNoContentResponse,
-  ApiOkResponse,
-  ApiResponse,
-  ApiTags,
-} from "@nestjs/swagger";
+import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiParam, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 
 import { AdminGuard } from "../auth/admin.guard";
@@ -85,6 +76,7 @@ export class UploadsController {
   }
 
   @Get(":id")
+  @ApiParam({ name: "id" })
   @ApiResponse({ status: 405, description: "Uploads are read with HEAD.", type: ErrorResponseDto })
   notAllowed(@Res({ passthrough: true }) response: Response) {
     response.setHeader("Allow", "HEAD, PUT, POST");

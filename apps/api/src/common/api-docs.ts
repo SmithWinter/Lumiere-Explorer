@@ -38,10 +38,15 @@ export function ApiFileResponse(mimeType: string, description: string) {
   });
 }
 
-/** A multipart/form-data body: the DTO's fields plus one binary file field. */
-export function ApiMultipartBody(dto: new () => object, fileField: string, options: { fileRequired?: boolean } = {}) {
+/**
+ * A multipart/form-data body: the DTO's fields plus one binary file field. With `json`, the route also
+ * accepts the same fields as JSON, which is how clients finish a resumable upload (`uploadId` instead of
+ * a file); OpenAPI cannot give each media type its own schema here, so the JSON form lists the optional
+ * file field too.
+ */
+export function ApiMultipartBody(dto: new () => object, fileField: string, options: { fileRequired?: boolean; json?: boolean } = {}) {
   return applyDecorators(
-    ApiConsumes("multipart/form-data"),
+    ApiConsumes(...(options.json ? ["application/json", "multipart/form-data"] : ["multipart/form-data"])),
     ApiExtraModels(dto),
     ApiBody({
       schema: {

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { apiRequest, isUnauthorizedError } from "@/lib/wiki-api";
+import { apiCall, isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
 import { showWikiToast } from "@/lib/wiki-notifications";
 import { wikiQueryKeys } from "@/lib/wiki-queries";
-import type { WikiTrashData, WikiUser } from "@/lib/wiki-types";
+import type { WikiUser } from "@/lib/wiki-types";
 
 type UseWorkspaceRefreshOptions = {
   session: WikiUser | null;
@@ -38,7 +38,7 @@ export function useWorkspaceRefresh({ session, isAdmin, mode, returnToLogin, set
     }
 
     try {
-      const trash = await apiRequest<WikiTrashData>("/wiki/trash");
+      const trash = await apiCall("get", "/wiki/trash");
       setHasTrashItems(trash.categories.length + trash.flows.length + trash.documents.length > 0);
     } catch (error) {
       if (isUnauthorizedError(error)) {

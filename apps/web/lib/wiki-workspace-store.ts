@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { WikiClipboardState, WikiSelectionItem } from "@/lib/wiki-types";
+import type { WikiClipboardItem, WikiClipboardState, WikiSelectionItem } from "@/lib/wiki-types";
 
 export type WikiNavigationHistory = {
   entries: Array<string | null>;
@@ -18,8 +18,8 @@ type WikiWorkspaceState = {
   setNavigationHistory: (history: WikiNavigationHistory) => void;
   setSelection: (selection: WikiSelectionItem[]) => void;
   clearSelection: () => void;
-  copySelection: (selection: WikiSelectionItem[]) => void;
-  cutSelection: (selection: WikiSelectionItem[]) => void;
+  copySelection: (selection: WikiClipboardItem[]) => void;
+  cutSelection: (selection: WikiClipboardItem[]) => void;
   clearClipboard: () => void;
   reset: () => void;
 };
