@@ -9,7 +9,6 @@ import { EXPENSIVE_OPERATION_BUSY_CODE, ExpensiveOperationGate } from "../common
 import { InvalidUploadFileException } from "../common/invalid-upload-file.exception";
 import { DatabaseService } from "../database/database.service";
 import { SearchIndexService } from "../wiki/search/search-index.service";
-import { VersionService } from "../wiki/versions/version.service";
 import { WikiService } from "../wiki/wiki.service";
 import { ZipService } from "../wiki/zip/zip.service";
 import { createCompletedUpload, createUploadServices, testAdmin, useTemporaryDataDirectory } from "./testing/upload-test-fixture";
@@ -31,7 +30,7 @@ before(async () => {
   const searchIndex = new SearchIndexService(database);
   await searchIndex.onModuleInit();
   gate = new ExpensiveOperationGate();
-  wiki = new WikiService(database, new ZipService(), gate, searchIndex, new VersionService(database), new AuditService(database));
+  wiki = new WikiService(database, new ZipService(), gate, searchIndex, new AuditService(database));
 });
 
 after(async () => {

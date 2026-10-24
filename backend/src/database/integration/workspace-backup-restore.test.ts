@@ -7,9 +7,10 @@ import { ExpensiveOperationGate } from "../../common/expensive-operation-gate";
 import { BackupService } from "../backup/backup.service";
 import { DatabaseService } from "../database.service";
 import { VersionService } from "../../wiki/versions/version.service";
+import { seedLegacyDocumentVersion } from "../../wiki/versions/legacy-version-fixture";
 import { ZipService } from "../../wiki/zip/zip.service";
 
-test("whole-workspace backups restore all content and preserve legacy recovery data", async () => {
+test("whole-workspace backups restore all content and drop legacy version history", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lumiere-knowledge-backup-"));
   const previousDataDirectory = process.env.WIKIEXPLORER_DATA_DIR;
   process.env.WIKIEXPLORER_DATA_DIR = directory;
@@ -35,29 +36,12 @@ test("whole-workspace backups restore all content and preserve legacy recovery d
     `).run(Buffer.byteLength(documentContent), now, now, "backup-user");
 
     const versionService = new VersionService(database);
-    const version = await versionService.recordDocumentVersion(
-      {
-        id: "backup-user",
-        email: "backup@example.test",
-        role: "admin",
-        displayName: "backup-user",
-        department: null,
-        jobTitle: null,
-        avatarUrl: null,
-        createdAt: now,
-        lastLoginAt: "",
-      },
-      {
-        id: "backup-document",
-        storageKey: "guide.md",
-        originalFileName: "guide.md",
-        documentType: "markdown",
-        mimeType: "text/markdown; charset=utf-8",
-        sizeBytes: Buffer.byteLength(documentContent),
-      },
-      "created",
-    );
-    assert.ok(version);
+    const version = await seedLegacyDocumentVersion(database, versionService, {
+      versionId: "legacy-version",
+      documentId: "backup-document",
+      userId: "backup-user",
+      content: documentContent,
+    });
 
     backupService = new BackupService(database, new ZipService(), new ExpensiveOperationGate(), versionService);
     artifact = await backupService.createWorkspaceBackup({});
@@ -70,8 +54,9 @@ test("whole-workspace backups restore all content and preserve legacy recovery d
       ownerId: "backup-user",
     });
     assert.equal(restored.after.documents, 1);
-    assert.equal(database.getWorkspaceBackupSnapshot().versions?.length, 1);
-    assert.equal((await stat(versionService.payloadPath(version))).isFile(), true);
+    // The backup still carried version history; restoring it does not bring that history back.
+    assert.equal(database.getWorkspaceBackupSnapshot().versions?.length, 0);
+    await assert.rejects(stat(versionService.payloadPath(version)), { code: "ENOENT" });
 
     const currentSnapshot = database.getWorkspaceBackupSnapshot();
     const legacySnapshot = {
@@ -81,8 +66,6 @@ test("whole-workspace backups restore all content and preserve legacy recovery d
     };
     database.replaceWorkspace(legacySnapshot, "backup-user");
     assert.equal(database.workspaceMatchesSnapshot(legacySnapshot), true);
-    assert.equal(database.getWorkspaceBackupSnapshot().versions?.length, 1);
-    assert.equal((await stat(versionService.payloadPath(version))).isFile(), true);
   } finally {
     if (artifact && backupService) {
       await backupService.cleanupArtifact(artifact).catch(() => undefined);

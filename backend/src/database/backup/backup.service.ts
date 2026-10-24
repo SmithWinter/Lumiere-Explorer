@@ -272,6 +272,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       const validated = await this.payloadValidator.validateWorkspacePayload(preview.payloadDirectory, extracted);
       const beforeSnapshot = this.database.getWorkspaceBackupSnapshot();
       const result = await this.applyWorkspaceRestore(validated.snapshot, request.ownerId, preview.payloadDirectory);
+      // Older backups may still carry version history, which is no longer kept.
+      await this.versionService.purgeStoredVersions();
       this.stagedPreviews.delete(preview.token);
       return {
         ok: true,

@@ -7,7 +7,6 @@ import { ExpensiveOperationGate } from "../../common/expensive-operation-gate";
 import { AuditService } from "../../audit/audit.service";
 import { DatabaseService } from "../database.service";
 import { SearchIndexService } from "../../wiki/search/search-index.service";
-import { VersionService } from "../../wiki/versions/version.service";
 import { WikiService } from "../../wiki/wiki.service";
 import { ZipService } from "../../wiki/zip/zip.service";
 
@@ -70,13 +69,11 @@ test("Folder Trash preserves a recursive Files tree and purges all payloads perm
 
     const searchIndex = new SearchIndexService(database);
     await searchIndex.onModuleInit();
-    const versions = new VersionService(database);
     const service = new WikiService(
       database,
       new ZipService(),
       new ExpensiveOperationGate(),
       searchIndex,
-      versions,
       new AuditService(database),
     );
 

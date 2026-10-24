@@ -3,7 +3,6 @@ import { DatabaseService } from "../../../../database/database.service";
 import { ExpensiveOperationGate } from "../../../../common/expensive-operation-gate";
 import { ZipService, type ZipArchiveInspection } from "../../../zip/zip.service";
 import { SearchIndexService } from "../../../search/search-index.service";
-import { VersionService } from "../../../versions/version.service";
 import type { WikiContext } from "../../../shared/wiki-context";
 import type { WikiStorage } from "../../../shared/wiki-storage";
 import type { WorkspaceSnapshot } from "../../../shared/workspace-snapshot";
@@ -28,7 +27,6 @@ export class ArchifyFiles {
   readonly zipService: ZipService;
   readonly expensiveOperationGate: ExpensiveOperationGate;
   readonly searchIndex: SearchIndexService;
-  readonly versionService: VersionService;
   readonly auditService: AuditService;
   readonly storage: WikiStorage;
   readonly workspace: WorkspaceSnapshot;
@@ -39,7 +37,6 @@ export class ArchifyFiles {
     this.zipService = context.zipService;
     this.expensiveOperationGate = context.expensiveOperationGate;
     this.searchIndex = context.searchIndex;
-    this.versionService = context.versionService;
     this.auditService = context.auditService;
     this.storage = context.storage;
     this.workspace = context.workspace;
@@ -162,7 +159,6 @@ export class ArchifyFiles {
       await mkdir(this.storage.storageDirectory(), { recursive: true });
       let archiveWritten = false;
       let databaseInserted = false;
-      let createdVersion: { id: string } | null = null;
       let searchIndexed = false;
       try {
         await moveFileExclusive(uploadPath, filePath);
@@ -201,10 +197,6 @@ export class ArchifyFiles {
           uploadedBy: flow.uploadedBy,
         }).run();
         databaseInserted = true;
-        createdVersion = await this.versionService.recordFlowVersion(user, {
-          ...flow,
-          fileNamesJson: JSON.stringify(flow.fileNames),
-        }, "created");
         await this.searchIndex.indexFlow({
           ...flow,
           fileNamesJson: JSON.stringify(flow.fileNames),
@@ -222,9 +214,6 @@ export class ArchifyFiles {
       } catch (error) {
         if (searchIndexed) {
           this.searchIndex.remove("flow", id);
-        }
-        if (createdVersion) {
-          await this.versionService.discard(createdVersion.id);
         }
         if (databaseInserted) {
           this.database.orm.delete(flows).where(eq(flows.id, id)).run();
@@ -312,7 +301,6 @@ export class ArchifyFiles {
     let newArchiveMoved = false;
     let newExtractedDirectoryMoved = false;
     let databaseUpdated = false;
-    let previousVersion: { id: string } | null = null;
     this.storage.flowOperations.add(row.id);
 
     try {
@@ -328,7 +316,6 @@ export class ArchifyFiles {
         }
       }
       const inspection = await rejectInvalidUpload(() => this.zipService.inspect(uploadPath));
-      previousVersion = await this.versionService.recordFlowVersion(user, row);
       await mkdir(storageDirectory, { recursive: true });
       await moveFileExclusive(uploadPath, stagedArchivePath);
       const archiveSize = (await stat(stagedArchivePath)).size;
@@ -428,9 +415,6 @@ export class ArchifyFiles {
         }).where(eq(flows.id, row.id)).run();
         await this.searchIndex.indexFlow(row).catch(() => undefined);
       }
-      if (previousVersion) {
-        await this.versionService.discard(previousVersion.id);
-      }
       throw error;
     } finally {
       this.storage.flowOperations.delete(row.id);
@@ -466,7 +450,6 @@ export class ArchifyFiles {
       }
     }
 
-    await this.versionService.recordFlowVersion(user, row);
     const updateResult = this.database.orm.update(flows).set({
       title,
       categoryId: normalizedCategoryId,

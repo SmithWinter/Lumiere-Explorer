@@ -76,7 +76,7 @@ Health check của backend là `/api/health`; health check của frontend kiểm
 docker compose -f docker-compose.local.yml down
 ```
 
-Lệnh trên chỉ dừng và xóa container, dữ liệu vẫn nằm trong volume `lumiere_explorer_data`. Volume này cũng chứa các bảng chỉ mục tìm kiếm, audit và payload khôi phục nội bộ dưới `flows/.versions/`/`documents/.versions/`. Chỉ dùng lệnh sau khi muốn xóa toàn bộ SQLite, File upload, File PDF/Markdown, file giải nén, dữ liệu khôi phục nội bộ và log local:
+Lệnh trên chỉ dừng và xóa container, dữ liệu vẫn nằm trong volume `lumiere_explorer_data`. Volume này cũng chứa các bảng chỉ mục tìm kiếm và audit. Chỉ dùng lệnh sau khi muốn xóa toàn bộ SQLite, File upload, File PDF/Markdown, file giải nén và log local:
 
 ```bash
 docker compose -f docker-compose.local.yml down -v
@@ -116,4 +116,4 @@ docker compose -f docker-compose.local.yml down
 docker compose -f docker-compose.local.yml up -d
 ```
 
-Đối với backup workspace, chọn **Khôi phục** trong Explorer và xác nhận toàn bộ workspace. Backup/restore 1.0 không có bước chọn phạm vi; toàn bộ Folder và Files trong file sẽ thay thế nội dung hiện tại. Không xóa thủ công `flows/.versions/` hoặc `documents/.versions/` để xử lý lỗi vì các file này được tham chiếu bởi `content_versions` và vẫn được giữ để tương thích dữ liệu cũ.
+Đối với backup workspace, chọn **Khôi phục** trong Explorer và xác nhận toàn bộ workspace. Backup/restore 1.0 không có bước chọn phạm vi; toàn bộ Folder và Files trong file sẽ thay thế nội dung hiện tại. Lịch sử phiên bản không còn được lưu: backend tự xoá `flows/.versions/`, `documents/.versions/` và các dòng `content_versions` còn sót từ bản cũ khi khởi động và sau mỗi lần khôi phục.

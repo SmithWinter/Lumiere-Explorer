@@ -7,7 +7,6 @@ import { ExpensiveOperationGate } from "../../common/expensive-operation-gate";
 import { AuditService } from "../../audit/audit.service";
 import { DatabaseService } from "../database.service";
 import { SearchIndexService } from "../../wiki/search/search-index.service";
-import { VersionService } from "../../wiki/versions/version.service";
 import { WikiService } from "../../wiki/wiki.service";
 import { ZipService } from "../../wiki/zip/zip.service";
 
@@ -46,42 +45,21 @@ test("document mutations remain atomic when the audit write fails", async () => 
 
     const searchIndex = new SearchIndexService(database);
     await searchIndex.onModuleInit();
-    const versions = new VersionService(database);
     const audit = new AuditService(database);
-    const service = new WikiService(
-      database,
-      new ZipService(),
-      new ExpensiveOperationGate(),
-      searchIndex,
-      versions,
-      audit,
-    );
+    const service = new WikiService(database, new ZipService(), new ExpensiveOperationGate(), searchIndex, audit);
 
-    await service.updateDocument(user, "restore-document", {
-      title: "Guide",
-      content: "# Updated\n",
-    });
-    assert.equal((await readFile(path.join(directory, "documents", "guide.md"))).toString(), "# Updated\n");
-    assert.equal(versions.list("document", "restore-document").length, 1);
+    const renamed = await service.updateDocument(user, "restore-document", { title: "Renamed guide" });
+    assert.equal(renamed.title, "Renamed guide");
+    assert.equal((await readFile(path.join(directory, "documents", "guide.md"))).toString(), originalContent);
 
     const failingAudit = { record: () => { throw new Error("audit write failed"); } } as unknown as AuditService;
-    const failingService = new WikiService(
-      database,
-      new ZipService(),
-      new ExpensiveOperationGate(),
-      searchIndex,
-      versions,
-      failingAudit,
-    );
+    const failingService = new WikiService(database, new ZipService(), new ExpensiveOperationGate(), searchIndex, failingAudit);
     await assert.rejects(
-      failingService.updateDocument(user, "restore-document", {
-        title: "Guide",
-        content: "# Failed mutation\n",
-      }),
+      failingService.updateDocument(user, "restore-document", { title: "Failed rename" }),
       /audit write failed/,
     );
-    assert.equal((await readFile(path.join(directory, "documents", "guide.md"))).toString(), "# Updated\n");
-    assert.equal(versions.list("document", "restore-document").length, 1);
+    const row = database.db.prepare("SELECT title FROM documents WHERE id = 'restore-document'").get() as { title: string };
+    assert.equal(row.title, "Renamed guide", "a failed audit write rolls the rename back");
   } finally {
     database.onModuleDestroy();
     if (previousDataDirectory === undefined) {

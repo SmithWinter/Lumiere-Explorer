@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, Length, MaxLength } from "class-validator";
+import { IsNotEmpty, IsOptional, IsString, Length } from "class-validator";
 
 export class UpdateDocumentDto {
   @IsString({ message: "Tên File phải là chuỗi hợp lệ." })
@@ -10,9 +10,4 @@ export class UpdateDocumentDto {
   @IsString({ message: "Folder của File phải là chuỗi hợp lệ." })
   @Length(1, 120, { message: "Folder của File không hợp lệ." })
   categoryId?: string;
-
-  @IsOptional()
-  @IsString({ message: "Nội dung Markdown phải là chuỗi hợp lệ." })
-  @MaxLength(2_000_000, { message: "Nội dung Markdown không được vượt quá 2 MB." })
-  content?: string;
 }

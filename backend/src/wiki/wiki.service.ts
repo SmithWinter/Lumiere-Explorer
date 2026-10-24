@@ -7,13 +7,11 @@ import { ExpensiveOperationGate } from "../common/expensive-operation-gate";
 import { documents } from "../database/schema";
 import { ZipService } from "./zip/zip.service";
 import { SearchIndexService } from "./search/search-index.service";
-import { VersionService } from "./versions/version.service";
 import { MAX_MARKDOWN_DOCUMENT_BYTES } from "./uploads/upload-limits";
 import type { CreateCategoryDto } from "./dto/create-category.dto";
 import type { UpdateCategoryDto } from "./dto/update-category.dto";
 import type { UpdateFlowDetailsDto } from "./dto/update-flow-details.dto";
 import type { PasteItemsDto } from "./dto/paste-items.dto";
-import type { CreateMarkdownDocumentDto } from "./dto/create-markdown-document.dto";
 import type { UpdateDocumentDto } from "./dto/update-document.dto";
 import type { UploadDocumentDto } from "./dto/upload-document.dto";
 
@@ -44,7 +42,6 @@ export class WikiService {
     private readonly zipService: ZipService,
     private readonly expensiveOperationGate: ExpensiveOperationGate,
     private readonly searchIndex: SearchIndexService,
-    private readonly versionService: VersionService,
     private readonly auditService: AuditService,
   ) {
     this.storage = new WikiStorage();
@@ -54,7 +51,6 @@ export class WikiService {
       zipService: this.zipService,
       expensiveOperationGate: this.expensiveOperationGate,
       searchIndex: this.searchIndex,
-      versionService: this.versionService,
       auditService: this.auditService,
       storage: this.storage,
       workspace: this.workspace,
@@ -121,10 +117,6 @@ export class WikiService {
     return this.trash.purgeCategory(user, categoryId);
   }
 
-  async createMarkdownDocument(user: AuthUser, input: CreateMarkdownDocumentDto) {
-    return this.files.documents.createMarkdownDocument(user, input);
-  }
-
   async uploadDocument(user: AuthUser, input: UploadDocumentDto, file: Express.Multer.File) {
     return this.files.documents.uploadDocument(user, input, file);
   }
@@ -141,10 +133,6 @@ export class WikiService {
     return this.files.documents.purgeDocument(user, documentId);
   }
 
-  async restoreDocumentVersion(user: AuthUser, documentId: string, versionId: string) {
-    return this.files.documents.restoreDocumentVersion(user, documentId, versionId);
-  }
-
   async getDocumentFile(documentId: string) {
     return this.files.documents.getDocumentFile(documentId);
   }
@@ -155,10 +143,6 @@ export class WikiService {
 
   async purgeFlow(user: AuthUser, flowId: string) {
     return this.files.archifyLifecycle.purgeFlow(user, flowId);
-  }
-
-  async restoreFlowVersion(user: AuthUser, flowId: string, versionId: string) {
-    return this.files.archifyLifecycle.restoreFlowVersion(user, flowId, versionId);
   }
 
   async createFlow(user: AuthUser, input: { title: string; categoryId?: string | null; file: Express.Multer.File; overwrite?: boolean }) {

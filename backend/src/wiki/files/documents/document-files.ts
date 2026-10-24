@@ -1,32 +1,29 @@
 import { AuditService } from "../../../audit/audit.service";
 import { DatabaseService } from "../../../database/database.service";
 import { SearchIndexService } from "../../search/search-index.service";
-import { VersionService } from "../../versions/version.service";
 import type { WikiContext } from "../../shared/wiki-context";
 import type { WikiStorage } from "../../shared/wiki-storage";
 import type { WorkspaceSnapshot } from "../../shared/workspace-snapshot";
 import type { FolderDomain } from "../../folders/folder-domain";
 import { ConflictException, NotFoundException, BadRequestException } from "@nestjs/common";
 import { and, eq, isNull } from "drizzle-orm";
-import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { AuthUser, DocumentRecord, DocumentType } from "../../../common/types";
 import { documents, categories } from "../../../database/schema";
 import { uploadConflictException } from "../../uploads/upload-conflict";
 import { DocumentRow, DocumentContent, documentContentSize, mapDocument } from "../../shared/wiki-records";
-import type { CreateMarkdownDocumentDto } from "../../dto/create-markdown-document.dto";
 import { rejectInvalidUpload } from "../../../common/invalid-upload-file.exception";
-import { copyFileExclusive, stagedUploadPath } from "../../../common/staged-upload";
+import { stagedUploadPath } from "../../../common/staged-upload";
 import { documentFileDefinitionForName } from "../../../common/document-file";
 import type { UpdateDocumentDto } from "../../dto/update-document.dto";
 import type { UploadDocumentDto } from "../../dto/upload-document.dto";
-import { normalizeDocumentTitle, documentTitleFromFileName, safeDocumentFileStem, safeOriginalDocumentFileName, validateMarkdownContent, validateUploadedDocument, writeDocumentContent } from "./document-content";
+import { normalizeDocumentTitle, documentTitleFromFileName, safeOriginalDocumentFileName, validateUploadedDocument, writeDocumentContent } from "./document-content";
 
 export class DocumentFiles {
   readonly database: DatabaseService;
   readonly searchIndex: SearchIndexService;
-  readonly versionService: VersionService;
   readonly auditService: AuditService;
   readonly storage: WikiStorage;
   readonly workspace: WorkspaceSnapshot;
@@ -35,26 +32,10 @@ export class DocumentFiles {
   constructor(context: WikiContext, folders: FolderDomain) {
     this.database = context.database;
     this.searchIndex = context.searchIndex;
-    this.versionService = context.versionService;
     this.auditService = context.auditService;
     this.storage = context.storage;
     this.workspace = context.workspace;
     this.folders = folders;
-  }
-
-  async createMarkdownDocument(user: AuthUser, input: CreateMarkdownDocumentDto) {
-    const title = normalizeDocumentTitle(input.title);
-    const categoryId = this.normalizeDocumentCategoryId(input.categoryId);
-    const content = validateMarkdownContent(Buffer.from(input.content, "utf8"));
-    return this.createDocumentFile(user, {
-      title,
-      categoryId,
-      originalFileName: `${safeDocumentFileStem(title)}.md`,
-      documentType: "markdown",
-      mimeType: "text/markdown; charset=utf-8",
-      fileExtension: ".md",
-      content,
-    });
   }
 
   async uploadDocument(user: AuthUser, input: UploadDocumentDto, file: Express.Multer.File) {
@@ -95,99 +76,43 @@ export class DocumentFiles {
     const categoryId = input.categoryId === undefined
       ? row.categoryId
       : this.normalizeDocumentCategoryId(input.categoryId);
-    const nextContent = input.content === undefined
-      ? undefined
-      : row.documentType === "markdown"
-        ? validateMarkdownContent(Buffer.from(input.content, "utf8"))
-        : (() => { throw new BadRequestException("Chỉ File Markdown mới có thể sửa nội dung."); })();
-    const currentPath = this.storage.documentStoragePath(row.storageKey, row.documentType);
-    const temporaryPath = nextContent
-      ? path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.writing`)
-      : null;
-    const previousPath = nextContent
-      ? path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.previous`)
-      : null;
-    let previousMoved = false;
-    let nextContentMoved = false;
-    let databaseUpdated = false;
-    let previousVersion: { id: string } | null = null;
-
+    const updateResult = this.database.orm.update(documents).set({
+      title,
+      categoryId,
+      updatedAt: new Date().toISOString(),
+    }).where(and(eq(documents.id, row.id), isNull(documents.trashedAt))).run();
+    if (updateResult.changes !== 1) {
+      throw new NotFoundException("Không tìm thấy File để cập nhật.");
+    }
+    this.workspace.invalidateWorkspaceCache();
+    const updatedRow = this.database.orm
+      .select()
+      .from(documents)
+      .where(and(eq(documents.id, row.id), isNull(documents.trashedAt)))
+      .get() as DocumentRow | undefined;
+    if (!updatedRow) {
+      throw new NotFoundException("Không tìm thấy File để cập nhật.");
+    }
     try {
-      previousVersion = await this.versionService.recordDocumentVersion(user, row);
-      if (nextContent && temporaryPath && previousPath) {
-        await writeFile(temporaryPath, nextContent, { flag: "wx" });
-        try {
-          await rename(currentPath, previousPath);
-          previousMoved = true;
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-            throw error;
-          }
-        }
-        await rename(temporaryPath, currentPath);
-        nextContentMoved = true;
-      }
-
-      const updatedAt = new Date().toISOString();
-      const updateResult = this.database.orm.update(documents).set({
-        title,
-        categoryId,
-        sizeBytes: nextContent ? nextContent.byteLength : row.sizeBytes,
-        updatedAt,
-      }).where(and(eq(documents.id, row.id), isNull(documents.trashedAt))).run();
-      if (updateResult.changes !== 1) {
-        throw new NotFoundException("Không tìm thấy File để cập nhật.");
-      }
-      databaseUpdated = true;
-      await rm(temporaryPath ?? "", { force: true }).catch(() => undefined);
-      this.workspace.invalidateWorkspaceCache();
-      const updatedRow = this.database.orm
-        .select()
-        .from(documents)
-        .where(and(eq(documents.id, row.id), isNull(documents.trashedAt)))
-        .get() as DocumentRow | undefined;
-      if (!updatedRow) {
-        throw new NotFoundException("Không tìm thấy File để cập nhật.");
-      }
       await this.searchIndex.indexDocument(updatedRow);
       this.auditService.record({
         actorId: user.id,
         action: "document.updated",
         entityKind: "document",
         entityId: row.id,
-        metadata: { documentType: row.documentType, contentChanged: nextContent !== undefined },
+        metadata: { documentType: row.documentType },
       });
-      await rm(previousPath ?? "", { force: true }).catch(() => undefined);
-      return mapDocument(updatedRow);
     } catch (error) {
-      if (nextContentMoved) {
-        await rm(currentPath, { force: true }).catch(() => undefined);
-      } else if (temporaryPath) {
-        await rm(temporaryPath, { force: true }).catch(() => undefined);
-      }
-      if (previousMoved && previousPath) {
-        await rename(previousPath, currentPath).catch(() => undefined);
-      }
-      if (databaseUpdated) {
-        this.database.orm.update(documents).set({
-          title: row.title,
-          categoryId: row.categoryId,
-          originalFileName: row.originalFileName,
-          storageKey: row.storageKey,
-          documentType: row.documentType,
-          mimeType: row.mimeType,
-          sizeBytes: row.sizeBytes,
-          createdAt: row.createdAt,
-          updatedAt: row.updatedAt,
-          createdBy: row.createdBy,
-        }).where(eq(documents.id, row.id)).run();
-        await this.searchIndex.indexDocument(row).catch(() => undefined);
-      }
-      if (previousVersion) {
-        await this.versionService.discard(previousVersion.id);
-      }
+      this.database.orm.update(documents).set({
+        title: row.title,
+        categoryId: row.categoryId,
+        updatedAt: row.updatedAt,
+      }).where(eq(documents.id, row.id)).run();
+      this.workspace.invalidateWorkspaceCache();
+      await this.searchIndex.indexDocument(row).catch(() => undefined);
       throw error;
     }
+    return mapDocument(updatedRow);
   }
 
   async deleteDocument(user: AuthUser, documentId: string) {
@@ -228,7 +153,6 @@ export class DocumentFiles {
     if (!row) {
       throw new NotFoundException("Không tìm thấy File.");
     }
-    const versions = this.versionService.list("document", row.id);
     const currentPath = this.storage.documentStoragePath(row.storageKey, row.documentType);
     const stagedPath = path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.deleting`);
     let moved = false;
@@ -255,9 +179,6 @@ export class DocumentFiles {
         entityId: row.id,
         metadata: { documentType: row.documentType },
       });
-      for (const version of versions) {
-        await this.versionService.discard(version.id).catch(() => undefined);
-      }
       await rm(stagedPath, { force: true }).catch(() => undefined);
       this.workspace.invalidateWorkspaceCache();
       return { id: row.id, title: row.title };
@@ -270,107 +191,6 @@ export class DocumentFiles {
         await this.searchIndex.indexDocument(row).catch(() => undefined);
       } else if (moved) {
         await rename(stagedPath, currentPath).catch(() => undefined);
-      }
-      throw error;
-    }
-  }
-
-  async restoreDocumentVersion(user: AuthUser, documentId: string, versionId: string) {
-    const row = this.database.orm
-      .select()
-      .from(documents)
-      .where(and(eq(documents.id, documentId), isNull(documents.trashedAt)))
-      .get() as DocumentRow | undefined;
-    if (!row) {
-      throw new NotFoundException("Không tìm thấy File.");
-    }
-    const historical = await this.versionService.readPayload("document", documentId, versionId);
-    if (historical.version.documentType !== row.documentType) {
-      throw new BadRequestException("Không thể khôi phục phiên bản khác loại File hiện tại.");
-    }
-
-    const currentPath = this.storage.documentStoragePath(row.storageKey, row.documentType);
-    const stagedPath = path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.restoring`);
-    const backupPath = path.join(this.storage.documentStorageDirectory(), `.${row.id}.${randomUUID()}.previous`);
-    let currentMoved = false;
-    let restoredMoved = false;
-    let databaseUpdated = false;
-    let previousVersion: { id: string } | null = null;
-    let restoredVersion: { id: string } | null = null;
-    try {
-      await mkdir(this.storage.documentStorageDirectory(), { recursive: true });
-      await copyFileExclusive(historical.path, stagedPath);
-      previousVersion = await this.versionService.recordDocumentVersion(user, row);
-      try {
-        await rename(currentPath, backupPath);
-        currentMoved = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw error;
-        }
-      }
-      await rename(stagedPath, currentPath);
-      restoredMoved = true;
-      const updatedAt = new Date().toISOString();
-      const updateResult = this.database.orm.update(documents).set({
-        originalFileName: historical.version.originalFileName,
-        mimeType: historical.version.mimeType,
-        sizeBytes: historical.sizeBytes,
-        updatedAt,
-      }).where(and(eq(documents.id, row.id), isNull(documents.trashedAt))).run();
-      if (updateResult.changes !== 1) {
-        throw new NotFoundException("Không tìm thấy File để khôi phục.");
-      }
-      databaseUpdated = true;
-      const updatedRow = this.database.orm
-        .select()
-        .from(documents)
-        .where(and(eq(documents.id, row.id), isNull(documents.trashedAt)))
-        .get() as DocumentRow | undefined;
-      if (!updatedRow) {
-        throw new NotFoundException("Không tìm thấy File để khôi phục.");
-      }
-      restoredVersion = await this.versionService.recordDocumentVersion(user, updatedRow, "restored");
-      await this.searchIndex.indexDocument(updatedRow);
-      this.auditService.record({
-        actorId: user.id,
-        action: "document.version_restored",
-        entityKind: "document",
-        entityId: row.id,
-        metadata: { versionId, versionNumber: historical.version.versionNumber },
-      });
-      await rm(backupPath, { force: true }).catch(() => undefined);
-      this.workspace.invalidateWorkspaceCache();
-      return mapDocument(updatedRow);
-    } catch (error) {
-      if (restoredMoved) {
-        await rm(currentPath, { force: true }).catch(() => undefined);
-      } else {
-        await rm(stagedPath, { force: true }).catch(() => undefined);
-      }
-      if (currentMoved) {
-        await rename(backupPath, currentPath).catch(() => undefined);
-      }
-      if (databaseUpdated) {
-        this.database.orm.update(documents).set({
-          title: row.title,
-          categoryId: row.categoryId,
-          originalFileName: row.originalFileName,
-          storageKey: row.storageKey,
-          documentType: row.documentType,
-          mimeType: row.mimeType,
-          sizeBytes: row.sizeBytes,
-          createdAt: row.createdAt,
-          updatedAt: row.updatedAt,
-          createdBy: row.createdBy,
-        }).where(eq(documents.id, row.id)).run();
-        await this.searchIndex.indexDocument(row).catch(() => undefined);
-      }
-      if (restoredVersion) {
-        await this.versionService.discard(restoredVersion.id);
-      }
-      if (previousVersion) {
-        await this.versionService.discard(previousVersion.id);
       }
       throw error;
     }
@@ -437,7 +257,6 @@ export class DocumentFiles {
     await writeDocumentContent(input.content, temporaryPath);
     const sizeBytes = documentContentSize(input.content);
     let databaseInserted = false;
-    let createdVersion: { id: string } | null = null;
     let searchIndexed = false;
     try {
       await rename(temporaryPath, targetPath);
@@ -469,7 +288,6 @@ export class DocumentFiles {
         updatedAt: now,
         createdBy: user.id,
       } satisfies DocumentRecord;
-      createdVersion = await this.versionService.recordDocumentVersion(user, createdRow, "created");
       await this.searchIndex.indexDocument(createdRow);
       searchIndexed = true;
       this.auditService.record({
@@ -484,9 +302,6 @@ export class DocumentFiles {
     } catch (error) {
       if (searchIndexed) {
         this.searchIndex.remove("document", id);
-      }
-      if (createdVersion) {
-        await this.versionService.discard(createdVersion.id);
       }
       if (databaseInserted) {
         this.database.orm.delete(documents).where(eq(documents.id, id)).run();
@@ -512,12 +327,10 @@ export class DocumentFiles {
     let previousMoved = false;
     let nextContentMoved = false;
     let databaseUpdated = false;
-    let previousVersion: { id: string } | null = null;
 
     try {
       await mkdir(this.storage.documentStorageDirectory(), { recursive: true });
       await writeDocumentContent(input.content, temporaryPath);
-      previousVersion = await this.versionService.recordDocumentVersion(user, row);
       try {
         await rename(currentPath, previousPath);
         previousMoved = true;
@@ -583,9 +396,6 @@ export class DocumentFiles {
           createdBy: row.createdBy,
         }).where(eq(documents.id, row.id)).run();
         await this.searchIndex.indexDocument(row).catch(() => undefined);
-      }
-      if (previousVersion) {
-        await this.versionService.discard(previousVersion.id);
       }
       throw error;
     }
