@@ -396,58 +396,6 @@
   letter-spacing: 0.01em;
 }
 
-.wiki-file-badge {
-  flex: 0 0 auto;
-  padding: 3px 5px;
-  border: 1px solid var(--accent-line);
-  border-radius: 4px;
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 8px;
-  letter-spacing: 0.08em;
-}
-
-.wiki-dropzone {
-  display: grid;
-  min-height: 150px;
-  place-items: center;
-  align-content: center;
-  gap: 8px;
-  padding: 22px;
-  border: 1px dashed var(--accent-line);
-  border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--text-soft);
-  cursor: pointer;
-  text-align: center;
-}
-
-.wiki-dropzone:hover {
-  background: rgba(46, 168, 232, 0.18);
-}
-
-.wiki-dropzone input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.wiki-dropzone svg {
-  color: var(--accent);
-}
-
-.wiki-dropzone strong {
-  color: var(--text);
-  font-size: var(--font-size-body);
-  letter-spacing: -0.02em;
-}
-
-.wiki-dropzone span {
-  color: var(--text-muted);
-  font-size: 14px;
-}
-
 .wiki-spin {
   animation: wiki-spin 900ms linear infinite;
 }
@@ -586,28 +534,4 @@
   border-radius: 10px;
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-.wiki-admin-upload-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(320px, 0.88fr);
-  align-items: start;
-  gap: 24px;
-}
-
-.wiki-admin-upload-fields,
-.wiki-admin-upload-actions {
-  display: grid;
-  min-width: 0;
-  gap: 13px;
-}
-
-.wiki-admin-upload-actions {
-  padding-left: 24px;
-  border-left: 1px solid var(--line);
-}
-
-.wiki-admin-upload-actions-heading {
-  display: grid;
-  gap: 4px;
 }

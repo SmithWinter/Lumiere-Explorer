@@ -120,10 +120,6 @@
     grid-template-columns: 1fr;
   }
 
-  .wiki-admin-upload-inspection-meta {
-    grid-template-columns: 1fr;
-  }
-
   .wiki-admin-backup-file {
     width: 100%;
   }

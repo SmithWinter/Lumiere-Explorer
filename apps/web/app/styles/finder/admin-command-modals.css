@@ -7,81 +7,6 @@
   overflow: hidden;
 }
 
-.wiki-admin-upload-command-modal {
-  width: min(100%, 1220px);
-}
-
-.wiki-admin-upload-command-modal.is-preview-step {
-  width: min(100%, 1320px);
-}
-
-.wiki-admin-upload-inline-preview {
-  grid-template-columns: minmax(0, 1.28fr) minmax(320px, 0.72fr);
-  margin-top: 0;
-}
-
-.wiki-admin-upload-preview-stepbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-.wiki-admin-upload-preview-stepbar > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wiki-admin-upload-preview-step-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 10px;
-}
-
-.wiki-admin-upload-preview-step-actions > button {
-  min-height: 52px;
-  font-size: var(--font-size-body);
-}
-
-.wiki-admin-upload-preview-step-actions .wiki-admin-upload-preview-confirm {
-  margin-top: 0;
-}
-
-@media (max-width: 900px) {
-  .wiki-admin-upload-command-modal.is-preview-step {
-    width: min(100%, calc(100vw - 28px));
-  }
-
-  .wiki-admin-upload-inline-preview {
-    grid-template-columns: 1fr;
-  }
-
-  .wiki-admin-upload-inline-preview .wiki-admin-flow-modal-details {
-    max-height: 430px;
-  }
-}
-
-@media (max-width: 620px) {
-  .wiki-admin-upload-preview-stepbar {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .wiki-admin-upload-preview-stepbar > span:last-child {
-    white-space: normal;
-  }
-
-  .wiki-admin-upload-preview-step-actions {
-    grid-template-columns: 1fr;
-  }
-}
-
 .wiki-admin-command-modal-heading {
   display: flex;
   min-width: 0;
@@ -148,23 +73,19 @@
   margin-top: 21px;
 }
 
-.wiki-admin-command-form .wiki-field,
-.wiki-admin-command-upload-form .wiki-field {
+.wiki-admin-command-form .wiki-field {
   gap: 7px;
   font-size: var(--font-size-body);
 }
 
 .wiki-admin-command-form .wiki-field input,
-.wiki-admin-command-form .wiki-field textarea,
-.wiki-admin-command-upload-form .wiki-field input,
-.wiki-admin-command-upload-form .wiki-field textarea {
+.wiki-admin-command-form .wiki-field textarea {
   min-height: 50px;
   padding: 11px 13px;
   font-size: var(--font-size-body);
 }
 
-.wiki-admin-command-form .wiki-field textarea,
-.wiki-admin-command-upload-form .wiki-field textarea {
+.wiki-admin-command-form .wiki-field textarea {
   min-height: 106px;
 }
 
@@ -336,27 +257,6 @@
   .wiki-audit-log-filters {
     grid-template-columns: 1fr;
   }
-}
-
-.wiki-admin-command-upload-form {
-  margin-top: 21px;
-}
-
-.wiki-admin-command-upload-form .wiki-admin-upload-actions {
-  min-width: 0;
-}
-
-.wiki-admin-upload-preview-open,
-.wiki-admin-upload-recheck {
-  width: 100%;
-  min-height: 46px;
-  font-size: var(--font-size-body);
-}
-
-.wiki-admin-upload-command-modal .wiki-admin-submit {
-  min-height: 52px;
-  margin-top: 2px;
-  font-size: var(--font-size-body);
 }
 
 .wiki-admin-command-loading,

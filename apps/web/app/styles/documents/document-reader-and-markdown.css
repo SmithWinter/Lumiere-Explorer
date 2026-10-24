@@ -36,47 +36,6 @@
   font-size: 12px;
 }
 
-.wiki-upload-file-card {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-
-.wiki-upload-file-card .wiki-admin-dropzone {
-  min-height: 150px;
-}
-
-.wiki-upload-file-card.is-dragging .wiki-admin-dropzone {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent-soft) 78%, var(--accent) 22%);
-  outline: none;
-}
-
-.wiki-file-card-remove {
-  display: inline-flex;
-  width: max-content;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  justify-self: end;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.wiki-file-card-remove:hover,
-.wiki-file-card-remove:focus-visible {
-  border-color: var(--accent-line);
-  color: var(--text);
-  outline: none;
-}
-
 .document-reader-page {
   min-height: 100dvh;
   overflow-x: clip;
