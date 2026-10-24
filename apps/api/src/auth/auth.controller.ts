@@ -17,12 +17,13 @@ import { OtpRateLimitException } from "./otp-rate-limiter";
 import { MAX_PROFILE_AVATAR_BYTES } from "./auth.constants";
 import type { AuthUser } from "../common/types";
 import { AuditService } from "../audit/audit.service";
+import { appConfig } from "../config/app-config";
 
 function sessionCookieOptions(maxAge?: number) {
   return {
     httpOnly: true,
     sameSite: "strict" as const,
-    secure: process.env.NODE_ENV === "production",
+    secure: appConfig().isProduction,
     path: "/",
     ...(maxAge === undefined ? {} : { maxAge: maxAge * 1000 }),
   };

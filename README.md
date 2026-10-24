@@ -42,6 +42,10 @@ The local defaults create `admin@lumiere.example.com` as an admin and expose the
 
 Copy `.env.example` to `.env` for local work. `.env` is read by both Next.js and NestJS and is ignored by Git. In development, the OTP is fixed at `A8K4M2`. When the local mail settings are incomplete, the backend records only a masked fallback event in its server-side text log instead of sending through Resend; with a verified sender configured, development can send the fixed local code through Resend. Production does not use the fixed fallback and returns a configuration error when either mail setting is missing. To display the local code in the browser during development only, set `WIKIEXPLORER_EXPOSE_DEV_OTP=true`.
 
+### Configuration
+
+Every API environment variable is declared, defaulted and validated in [`apps/api/src/config/app-config.ts`](apps/api/src/config/app-config.ts); that file is the only place that reads `process.env`, and the rest of the API uses its typed `appConfig()` accessor. The backend validates the environment at startup and, when anything is wrong, exits listing every invalid variable at once (for example a production start without `WIKIEXPLORER_AUTH_SECRET`, `WIKIEXPLORER_EXPOSE_DEV_OTP=true` in production, or a negative `WIKIEXPLORER_TRUST_PROXY_HOPS`). A numeric OTP limit that is not a positive integer stops the backend in production and falls back to its default in development. `WIKIEXPLORER_NEXT_PUBLIC_API_URL` is checked by `apps/web/next.config.ts` at build time and must be a path starting with `/` or an http(s) URL. See [`.env.example`](.env.example) for local development and [`.env.production.example`](.env.production.example) for production; both list every variable with a short comment.
+
 Production requires:
 
 - `WIKIEXPLORER_NEXT_PUBLIC_API_URL`, `WIKIEXPLORER_FRONTEND_ORIGIN`, `WIKIEXPLORER_BACKEND_PORT` and `WIKIEXPLORER_TRUST_PROXY_HOPS`: frontend/API origin, NestJS listener and explicitly trusted reverse-proxy hop count. Use `0` for direct/local access; production uses `1` only when Traefik is the single controlled hop and the backend is not exposed directly.

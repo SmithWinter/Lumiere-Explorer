@@ -10,13 +10,27 @@ const { loadEnvConfig } = nextRequire("@next/env") as {
 };
 loadEnvConfig(repositoryRoot, process.env.NODE_ENV === "development");
 
+// Baked into the client bundle at build time: either a path on the same origin ("/api") or an absolute
+// http(s) URL of the API. Anything else would produce broken requests in the browser, so fail the build.
+function resolveApiUrl(value: string | undefined) {
+  const apiUrl = value?.trim() || "/api";
+  const isRelativePath = apiUrl.startsWith("/") && !apiUrl.startsWith("//");
+  const isHttpUrl = URL.canParse(apiUrl) && /^https?:$/.test(new URL(apiUrl).protocol);
+  if (!isRelativePath && !isHttpUrl) {
+    throw new Error(
+      `Invalid WIKIEXPLORER_NEXT_PUBLIC_API_URL "${apiUrl}": use a path starting with "/" (for example /api) or an http(s) URL (for example http://localhost:4000/api).`,
+    );
+  }
+  return apiUrl;
+}
+
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: repositoryRoot,
   turbopack: { root: repositoryRoot },
   trailingSlash: true,
   env: {
-    WIKIEXPLORER_NEXT_PUBLIC_API_URL: process.env.WIKIEXPLORER_NEXT_PUBLIC_API_URL ?? "/api",
+    WIKIEXPLORER_NEXT_PUBLIC_API_URL: resolveApiUrl(process.env.WIKIEXPLORER_NEXT_PUBLIC_API_URL),
   },
   allowedDevOrigins: ["127.0.0.1"],
   images: {

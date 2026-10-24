@@ -1,3 +1,5 @@
+import { appConfig } from "../config/app-config";
+
 const HTML_ENTITIES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -48,7 +50,7 @@ export function normalizeLoginUrl(value: string | undefined) {
   return origin ? new URL("/explorer/login/", origin.origin).toString() : undefined;
 }
 
-export function resolveLoginUrl(frontendOrigin = process.env.WIKIEXPLORER_FRONTEND_ORIGIN) {
+export function resolveLoginUrl(frontendOrigin = appConfig().frontendOrigin) {
   const candidates = (frontendOrigin ?? "")
     .split(",")
     .map((origin) => origin.trim())
@@ -72,7 +74,7 @@ export function normalizeBrandLogoUrl(value: string | undefined) {
   return url?.toString();
 }
 
-export function resolveBrandLogoUrl(frontendOrigin = process.env.WIKIEXPLORER_FRONTEND_ORIGIN) {
+export function resolveBrandLogoUrl(frontendOrigin = appConfig().frontendOrigin) {
   const candidates = (frontendOrigin ?? "")
     .split(",")
     .map((origin) => origin.trim())

@@ -1,10 +1,6 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
 
-const DEFAULT_WINDOW_MS = 15 * 60 * 1000;
-const DEFAULT_REQUEST_EMAIL_LIMIT = 3;
-const DEFAULT_REQUEST_ADDRESS_LIMIT = 20;
-const DEFAULT_VERIFY_ADDRESS_EMAIL_LIMIT = 10;
-const DEFAULT_MAX_BUCKETS = 10_000;
+import { appConfig } from "../config/app-config";
 
 export type OtpRateLimitSettings = {
   windowMs: number;
@@ -19,19 +15,8 @@ type RateLimitBucket = {
   lastTouchedAt: number;
 };
 
-function positiveInteger(value: string | undefined, fallback: number) {
-  const parsed = Number.parseInt(value ?? "", 10);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-export function otpRateLimitSettings(env: NodeJS.ProcessEnv = process["env"]): OtpRateLimitSettings {
-  return {
-    windowMs: positiveInteger(env.WIKIEXPLORER_OTP_RATE_WINDOW_MS, DEFAULT_WINDOW_MS),
-    requestEmailLimit: positiveInteger(env.WIKIEXPLORER_OTP_REQUEST_EMAIL_LIMIT, DEFAULT_REQUEST_EMAIL_LIMIT),
-    requestAddressLimit: positiveInteger(env.WIKIEXPLORER_OTP_REQUEST_IP_LIMIT, DEFAULT_REQUEST_ADDRESS_LIMIT),
-    verifyAddressEmailLimit: positiveInteger(env.WIKIEXPLORER_OTP_VERIFY_IP_EMAIL_LIMIT, DEFAULT_VERIFY_ADDRESS_EMAIL_LIMIT),
-    maxBuckets: positiveInteger(env.WIKIEXPLORER_OTP_RATE_MAX_BUCKETS, DEFAULT_MAX_BUCKETS),
-  };
+export function otpRateLimitSettings(env?: NodeJS.ProcessEnv): OtpRateLimitSettings {
+  return appConfig(env).otp;
 }
 
 export class OtpRateLimitException extends HttpException {

@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException, BadRequestException, NotFoundException, ForbiddenException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
+import { appConfig } from "../config/app-config";
 import { OtpMailerService } from "./otp-mailer.service";
 import { OtpRateLimiter } from "./otp-rate-limiter";
 import { eq, lt, or, and, isNull, gt, asc, desc, sql } from "drizzle-orm";
@@ -28,7 +29,7 @@ export class AuthService {
   }
 
   private authSecret() {
-    const secret = process.env.WIKIEXPLORER_AUTH_SECRET?.trim();
+    const secret = appConfig().authSecret;
     if (!secret) {
       throw new InternalServerErrorException("WIKIEXPLORER_AUTH_SECRET chưa được cấu hình.");
     }
@@ -65,14 +66,14 @@ export class AuthService {
   }
 
   private isDevelopmentEnvironment() {
-    return process.env.NODE_ENV === "development";
+    return appConfig().isDevelopment;
   }
 
   private otpRequestResponse(code?: string, resendAvailableInSeconds = OTP_RESEND_COOLDOWN_SECONDS) {
     return {
       expiresInSeconds: OTP_TTL_MS / 1000,
       resendAvailableInSeconds,
-      ...(code && process.env.NODE_ENV === "development" && process.env.WIKIEXPLORER_EXPOSE_DEV_OTP === "true"
+      ...(code && this.isDevelopmentEnvironment() && appConfig().exposeDevOtp
         ? { devCode: code }
         : {}),
     };
@@ -357,7 +358,7 @@ export class AuthService {
 
   private configuredAdminEmails() {
     return new Set(
-      (process.env.WIKIEXPLORER_ADMIN_EMAILS ?? "")
+      appConfig().adminEmails
         .split(",")
         .map((email) => email.trim().toLowerCase())
         .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)),

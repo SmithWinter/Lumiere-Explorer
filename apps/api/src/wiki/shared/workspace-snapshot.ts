@@ -1,6 +1,7 @@
 import { asc, desc, isNull } from "drizzle-orm";
 import { DatabaseService } from "../../database/database.service";
 import type { AuthUser } from "../../common/types";
+import { appConfig } from "../../config/app-config";
 import { categories, documents, flows } from "../../database/schema";
 
 import {
@@ -16,7 +17,7 @@ import {
 const WORKSPACE_CACHE_TTL_MS = 15_000;
 
 export class WorkspaceSnapshot {
-  private readonly workspaceCacheEnabled = process.env.NODE_ENV === "production";
+  private readonly workspaceCacheEnabled = appConfig().isProduction;
   private workspaceCache: { expiresAt: number; snapshot: WikiWorkspaceSnapshot } | null = null;
 
   constructor(private readonly database: DatabaseService) {}

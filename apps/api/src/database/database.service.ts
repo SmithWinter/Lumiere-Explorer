@@ -8,6 +8,7 @@ import { parseFileNames, parseJsonRecord } from "./database.service-shared";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { wikiDataDirectory } from "../common/storage-path";
+import { appConfig } from "../config/app-config";
 import { eq } from "drizzle-orm";
 import { DatabaseMigrations } from "./database-migrations";
 
@@ -235,7 +236,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   private ensureConfiguredAdmins() {
-    const emails = (process.env.WIKIEXPLORER_ADMIN_EMAILS ?? "")
+    const emails = appConfig().adminEmails
       .split(",")
       .map((email) => email.trim().toLowerCase())
       .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));

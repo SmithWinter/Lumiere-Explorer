@@ -1,5 +1,6 @@
 import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 
+import { appConfig } from "../config/app-config";
 import { FileLoggerService } from "../common/file-logger.service";
 import { OTP_TTL_MINUTES } from "./auth.constants";
 import { renderOtpEmail, resolveBrandLogoUrl, resolveLoginUrl } from "./otp-email-template";
@@ -11,9 +12,10 @@ export class OtpMailerService {
   constructor(private readonly logger: FileLoggerService) {}
 
   async send(email: string, code: string) {
-    const apiKey = process.env.WIKIEXPLORER_RESEND_API_KEY?.trim();
-    const from = process.env.WIKIEXPLORER_EMAIL_FROM?.trim();
-    const isDevelopment = process.env.NODE_ENV === "development";
+    const config = appConfig();
+    const apiKey = config.resendApiKey;
+    const from = config.emailFrom;
+    const isDevelopment = config.isDevelopment;
 
     if (!apiKey || !from) {
       if (isDevelopment) {

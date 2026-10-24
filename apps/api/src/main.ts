@@ -8,7 +8,7 @@ import type { NextFunction, Request, Response } from "express";
 
 import { AppModule } from "./app.module";
 import { FileLoggerService } from "./common/file-logger.service";
-import { assertProductionDevOtpDisabled, parseTrustedProxyHops } from "./common/proxy-settings";
+import { appConfig } from "./config/app-config";
 import { RequestLogInterceptor } from "./common/request-log.interceptor";
 import { RequestLogExceptionFilter } from "./common/request-log-exception.filter";
 import { clearStagedUploads } from "./common/staged-upload";
@@ -33,20 +33,19 @@ function validationErrorMessage(errors: ValidationError[]) {
 }
 
 async function bootstrap() {
-  assertProductionDevOtpDisabled();
-  const app = await NestFactory.create(AppModule, { logger: false });
+  const config = appConfig();
+  // abortOnError: false makes a failed start (such as an invalid environment) reject instead of calling
+  // process.exit, so the catch below can record it in the file log.
+  const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
   const fileLogger = app.get(FileLoggerService);
   await fileLogger.initialize();
   app.useLogger(fileLogger);
   app.useGlobalInterceptors(app.get(RequestLogInterceptor));
   app.useGlobalFilters(app.get(RequestLogExceptionFilter));
   app.setGlobalPrefix("api");
-  app.getHttpAdapter().getInstance().set("trust proxy", parseTrustedProxyHops(process.env.WIKIEXPLORER_TRUST_PROXY_HOPS));
+  app.getHttpAdapter().getInstance().set("trust proxy", config.trustProxyHops);
   app.enableCors({
-    origin: (process.env.WIKIEXPLORER_FRONTEND_ORIGIN ?? "http://localhost:3000")
-      .split(",")
-      .map((origin) => origin.trim())
-      .filter(Boolean),
+    origin: config.corsOrigins,
     credentials: true,
     exposedHeaders: [
       "Accept-Ranges",
@@ -74,7 +73,7 @@ async function bootstrap() {
   }));
   app.enableShutdownHooks();
   await clearStagedUploads();
-  const port = Number(process.env.WIKIEXPLORER_BACKEND_PORT ?? 4000);
+  const { port } = config;
   await app.listen(port);
   // Resumable uploads reuse connections for many short requests. Keep-alive must outlast the reverse
   // proxy idle timeout, and the headers timeout must stay above it, or the proxy sees spurious resets.
