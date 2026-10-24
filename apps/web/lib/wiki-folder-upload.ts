@@ -1,44 +1,15 @@
+import type { FolderUploadProgress, FolderUploadProgressItem } from "@lumiere/contracts";
 import { LONG_OPERATION_TIMEOUT_MS, apiRequest } from "@/lib/wiki-api";
 import type { WikiFolderDropManifest } from "@/lib/wiki-folder-drop";
 import { retryWhileOperationBusy } from "@/lib/wiki-operation-busy";
 import { forgetUpload, releaseUpload, uploadResumable, type UploadProgress } from "@/lib/wiki-upload";
 
-export type FolderUploadItemStatus = "queued" | "uploading" | "validating" | "stored" | "skipped" | "failed";
-export type FolderUploadJobStatus = "queued" | "uploading" | "completed" | "completed_with_errors" | "failed" | "expired";
-
-export type FolderUploadProgressItem = {
-  itemId: string;
-  clientId: string;
-  relativePath: string;
-  categoryPath: string[];
-  fileKind: "archify" | "document" | "unsupported";
-  sizeBytes: number;
-  uploadedBytes: number;
-  status: FolderUploadItemStatus;
-  error?: string;
-  flowId?: string;
-  documentId?: string;
-};
-
-export type FolderUploadProgress = {
-  jobId: string;
-  status: FolderUploadJobStatus;
-  createdAt: string;
-  expiresAt: string;
-  bytesTotal: number;
-  bytesUploaded: number;
-  counts: {
-    total: number;
-    eligible: number;
-    queued: number;
-    uploading: number;
-    validating: number;
-    stored: number;
-    skipped: number;
-    failed: number;
-  };
-  items: FolderUploadProgressItem[];
-};
+export type {
+  FolderUploadItemStatus,
+  FolderUploadJobStatus,
+  FolderUploadProgress,
+  FolderUploadProgressItem,
+} from "@lumiere/contracts";
 
 type FolderUploadClientEntry = {
   clientId: string;

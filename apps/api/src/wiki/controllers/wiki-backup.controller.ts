@@ -11,6 +11,7 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
+import { ApiCreatedResponse, ApiTags } from "@nestjs/swagger";
 import { createReadStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import type { Response } from "express";
@@ -19,6 +20,8 @@ import { AuthGuard } from "../../auth/auth.guard";
 import { CurrentUser } from "../../auth/current-user.decorator";
 import type { AuthUser } from "../../common/types";
 import { formatWorkspaceBackupContentDisposition } from "../../database/backup/shared/backup-file-name";
+import { ApiErrorResponses, ApiFileResponse, ApiMultipartBody, ApiSessionAuth } from "../../common/api-docs";
+import { BackupInspectResponseDto, BackupPrepareResponseDto, BackupRestoreSummaryDto } from "../dto/backup-response.dto";
 import { ExportBackupDto } from "../dto/export-backup.dto";
 import { InspectBackupDto } from "../dto/inspect-backup.dto";
 import { RestoreBackupDto } from "../dto/restore-backup.dto";
@@ -37,6 +40,8 @@ function isBackupFileRejection(error: unknown) {
   return error instanceof BackupContractException ? error.code === "BACKUP_PREVIEW_INVALID" : true;
 }
 
+@ApiTags("wiki")
+@ApiSessionAuth({ admin: true })
 @Controller("wiki")
 @UseGuards(AuthGuard)
 export class WikiBackupController {
@@ -50,6 +55,11 @@ export class WikiBackupController {
 
   @Post("database/export")
   @UseGuards(AuthGuard, AdminGuard)
+  @ApiCreatedResponse({
+    description: "The backup archive, streamed.",
+    content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
+  })
+  @ApiErrorResponses(400)
   async exportDatabase(
     @CurrentUser() user: AuthUser,
     @Body() body: ExportBackupDto,
@@ -82,7 +92,9 @@ export class WikiBackupController {
 
   @Post("database/export/prepare")
   @UseGuards(AuthGuard, AdminGuard)
-  prepareDatabase(@CurrentUser() user: AuthUser, @Body() body: ExportBackupDto) {
+  @ApiCreatedResponse({ type: BackupPrepareResponseDto })
+  @ApiErrorResponses(400)
+  prepareDatabase(@CurrentUser() user: AuthUser, @Body() body: ExportBackupDto): Promise<BackupPrepareResponseDto> {
     return this.backupService.prepareWorkspaceBackup(body, user.id).then((result) => {
       this.auditService.record({
         actorId: user.id,
@@ -96,6 +108,8 @@ export class WikiBackupController {
 
   @Get("database/export/download/:token")
   @UseGuards(AuthGuard, AdminGuard)
+  @ApiFileResponse("application/octet-stream", "The prepared backup archive, streamed once.")
+  @ApiErrorResponses(400)
   async downloadPreparedDatabase(
     @CurrentUser() user: AuthUser,
     @Param("token") token: string,
@@ -123,6 +137,9 @@ export class WikiBackupController {
   @Post("database/inspect")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
   @UploadAdmission("backup")
+  @ApiMultipartBody(InspectBackupDto, "file")
+  @ApiCreatedResponse({ type: BackupInspectResponseDto })
+  @ApiErrorResponses(400, 413, 429, 503, 507)
   @UseInterceptors(FileInterceptor("file", {
     storage: backupStorage,
     limits: { fileSize: MAX_BACKUP_UPLOAD_BYTES },
@@ -131,7 +148,7 @@ export class WikiBackupController {
     @CurrentUser() user: AuthUser,
     @Body() body: InspectBackupDto,
     @UploadedFile() file: Express.Multer.File | undefined,
-  ) {
+  ): Promise<BackupInspectResponseDto> {
     try {
       // A wrong or missing password keeps a resumable upload so the password can be retried; the preview owns its own copy of the data once inspection succeeds.
       return await this.uploads.withUpload(
@@ -161,7 +178,9 @@ export class WikiBackupController {
 
   @Post("database/restore")
   @UseGuards(AuthGuard, AdminGuard)
-  async restoreDatabase(@CurrentUser() user: AuthUser, @Body() body: RestoreBackupDto) {
+  @ApiCreatedResponse({ type: BackupRestoreSummaryDto })
+  @ApiErrorResponses(400)
+  async restoreDatabase(@CurrentUser() user: AuthUser, @Body() body: RestoreBackupDto): Promise<BackupRestoreSummaryDto> {
     const result = await this.backupService.restoreWorkspace({
       previewToken: body.previewToken,
       ownerId: user.id,

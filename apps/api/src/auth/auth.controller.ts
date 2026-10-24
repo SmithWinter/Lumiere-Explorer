@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Req, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
+import { ApiCreatedResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { memoryStorage } from "multer";
 import type { Request, Response } from "express";
 
@@ -18,6 +19,17 @@ import { MAX_PROFILE_AVATAR_BYTES } from "./auth.constants";
 import type { AuthUser } from "../common/types";
 import { AuditService } from "../audit/audit.service";
 import { appConfig } from "../config/app-config";
+import { ApiErrorResponses, ApiFileResponse, ApiMultipartBody, ApiSessionAuth } from "../common/api-docs";
+import {
+  DeleteUserResponseDto,
+  ManagedUserResponseDto,
+  ManagedUsersResponseDto,
+  OkResponseDto,
+  OtpRequestResponseDto,
+  SessionResponseDto,
+  UserResponseDto,
+  VerifyOtpResponseDto,
+} from "./dto/auth-response.dto";
 
 function sessionCookieOptions(maxAge?: number) {
   return {
@@ -35,6 +47,7 @@ function setRetryAfterHeader(response: Response, error: unknown) {
   }
 }
 
+@ApiTags("auth")
 @Controller("auth")
 export class AuthController {
   constructor(
@@ -43,11 +56,13 @@ export class AuthController {
   ) {}
 
   @Post("request-otp")
+  @ApiCreatedResponse({ type: OtpRequestResponseDto })
+  @ApiErrorResponses(400, 403, 429, 503)
   async requestOtp(
     @Req() request: Request,
     @Body() body: RequestOtpDto,
     @Res({ passthrough: true }) response: Response,
-  ) {
+  ): Promise<OtpRequestResponseDto> {
     try {
       return await this.authService.requestOtp(body.email, request.ip || "unknown");
     } catch (error) {
@@ -57,11 +72,13 @@ export class AuthController {
   }
 
   @Post("verify-otp")
+  @ApiCreatedResponse({ type: VerifyOtpResponseDto, description: "Sets the session cookie." })
+  @ApiErrorResponses(400, 429)
   async verifyOtp(
     @Req() request: Request,
     @Body() body: VerifyOtpDto,
     @Res({ passthrough: true }) response: Response,
-  ) {
+  ): Promise<VerifyOtpResponseDto> {
     try {
       const result = await this.authService.verifyOtp(body.email, body.code, request.ip || "unknown");
       response.cookie(SESSION_COOKIE_NAME, result.sessionToken, sessionCookieOptions(result.maxAge));
@@ -73,12 +90,14 @@ export class AuthController {
   }
 
   @Get("session")
-  session(@Req() request: Request) {
+  @ApiOkResponse({ type: SessionResponseDto })
+  session(@Req() request: Request): SessionResponseDto {
     return { user: this.authService.getUserForSessionToken(sessionTokenFromRequest(request)) };
   }
 
   @Post("logout")
-  logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+  @ApiCreatedResponse({ type: OkResponseDto, description: "Clears the session cookie." })
+  logout(@Req() request: Request, @Res({ passthrough: true }) response: Response): OkResponseDto {
     this.authService.revokeSession(sessionTokenFromRequest(request));
     response.clearCookie(SESSION_COOKIE_NAME, sessionCookieOptions());
     return { ok: true };
@@ -86,6 +105,10 @@ export class AuthController {
 
   @Patch("profile")
   @UseGuards(AuthGuard)
+  @ApiSessionAuth()
+  @ApiMultipartBody(UpdateProfileDto, "avatar")
+  @ApiOkResponse({ type: UserResponseDto })
+  @ApiErrorResponses(400)
   @UseInterceptors(FileInterceptor("avatar", {
     storage: memoryStorage(),
     limits: { fileSize: MAX_PROFILE_AVATAR_BYTES },
@@ -94,7 +117,7 @@ export class AuthController {
     @CurrentUser() currentUser: AuthUser,
     @Body() body: UpdateProfileDto,
     @UploadedFile() avatar: Express.Multer.File | undefined,
-  ) {
+  ): UserResponseDto {
     const user = this.authService.updateProfile(currentUser.id, {
       displayName: body.displayName,
       department: body.department,
@@ -118,6 +141,9 @@ export class AuthController {
 
   @Get("profile/avatar")
   @UseGuards(AuthGuard)
+  @ApiSessionAuth()
+  @ApiFileResponse("image/*", "The current user's avatar image.")
+  @ApiErrorResponses(404)
   getProfileAvatar(@CurrentUser() currentUser: AuthUser, @Res({ passthrough: true }) response: Response) {
     const avatar = this.authService.getProfileAvatar(currentUser.id);
     response.setHeader("Content-Type", avatar.mimeType);
@@ -128,13 +154,18 @@ export class AuthController {
 
   @Get("users")
   @UseGuards(AuthGuard, AdminGuard)
-  listUsers() {
+  @ApiSessionAuth({ admin: true })
+  @ApiOkResponse({ type: ManagedUsersResponseDto })
+  listUsers(): ManagedUsersResponseDto {
     return { users: this.authService.listManagedUsers() };
   }
 
   @Post("users")
   @UseGuards(AuthGuard, AdminGuard)
-  createUser(@CurrentUser() currentUser: AuthUser, @Body() body: CreateManagedUserDto) {
+  @ApiSessionAuth({ admin: true })
+  @ApiCreatedResponse({ type: ManagedUserResponseDto })
+  @ApiErrorResponses(400)
+  createUser(@CurrentUser() currentUser: AuthUser, @Body() body: CreateManagedUserDto): ManagedUserResponseDto {
     const user = this.authService.createManagedUser(body.email, body.role ?? "member");
     this.auditService.record({
       actorId: currentUser.id,
@@ -148,11 +179,14 @@ export class AuthController {
 
   @Patch("users/:id")
   @UseGuards(AuthGuard, AdminGuard)
+  @ApiSessionAuth({ admin: true })
+  @ApiOkResponse({ type: ManagedUserResponseDto })
+  @ApiErrorResponses(400)
   updateUser(
     @CurrentUser() currentUser: AuthUser,
     @Param("id") id: string,
     @Body() body: UpdateManagedUserDto,
-  ) {
+  ): ManagedUserResponseDto {
     if (body.role !== undefined) {
       const user = this.authService.setManagedUserRole(currentUser.id, id, body.role);
       this.auditService.record({
@@ -169,7 +203,10 @@ export class AuthController {
 
   @Delete("users/:id")
   @UseGuards(AuthGuard, AdminGuard)
-  deleteUser(@CurrentUser() currentUser: AuthUser, @Param("id") id: string) {
+  @ApiSessionAuth({ admin: true })
+  @ApiOkResponse({ type: DeleteUserResponseDto })
+  @ApiErrorResponses(400)
+  deleteUser(@CurrentUser() currentUser: AuthUser, @Param("id") id: string): DeleteUserResponseDto {
     const deleted = this.authService.deleteManagedUser(currentUser.id, id);
     this.auditService.record({
       actorId: currentUser.id,

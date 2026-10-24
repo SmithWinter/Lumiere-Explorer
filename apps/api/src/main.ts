@@ -9,6 +9,7 @@ import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module";
 import { FileLoggerService } from "./common/file-logger.service";
 import { appConfig } from "./config/app-config";
+import { mountApiDocs } from "./openapi/api-docs";
 import { RequestLogInterceptor } from "./common/request-log.interceptor";
 import { RequestLogExceptionFilter } from "./common/request-log-exception.filter";
 import { clearStagedUploads } from "./common/staged-upload";
@@ -71,6 +72,7 @@ async function bootstrap() {
     transform: true,
     exceptionFactory: (errors) => new BadRequestException(validationErrorMessage(errors)),
   }));
+  mountApiDocs(app);
   app.enableShutdownHooks();
   await clearStagedUploads();
   const { port } = config;

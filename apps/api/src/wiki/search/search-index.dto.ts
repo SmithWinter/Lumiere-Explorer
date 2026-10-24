@@ -1,4 +1,5 @@
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
+import { ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 
 export class SearchIndexQueryDto {
@@ -20,12 +21,14 @@ export class SearchIndexQueryDto {
   @Min(1)
   @Max(10_000)
   @Type(() => Number)
-  page = 1;
+  @ApiPropertyOptional({ type: Number, default: 1, minimum: 1, maximum: 10_000 })
+  page: number = 1;
 
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(50)
   @Type(() => Number)
-  limit = 20;
+  @ApiPropertyOptional({ type: Number, default: 20, minimum: 1, maximum: 50 })
+  limit: number = 20;
 }

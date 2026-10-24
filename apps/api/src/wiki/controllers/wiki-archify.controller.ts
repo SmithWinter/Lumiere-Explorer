@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
+import { ApiCreatedResponse, ApiOkResponse, ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { AdminGuard } from "../../auth/admin.guard";
 import { AuthGuard } from "../../auth/auth.guard";
@@ -22,6 +23,8 @@ import { FileLoggerService } from "../../common/file-logger.service";
 import { sendStoredFile, storedFileAt } from "../../common/stored-file-response";
 import type { AuthUser } from "../../common/types";
 import { StagedUploadCleanupInterceptor, stagedUploadStorage } from "../../common/staged-upload";
+import { ApiErrorResponses, ApiFileResponse, ApiMultipartBody, ApiSessionAuth } from "../../common/api-docs";
+import { DeleteFlowResponseDto, FlowInspectionResponseDto, WikiFlowResponseDto } from "../dto/wiki-response.dto";
 import { CreateFlowDto } from "../dto/create-flow.dto";
 import { UpdateFlowDetailsDto } from "../dto/update-flow-details.dto";
 import { UploadReferenceDto } from "../dto/upload-reference.dto";
@@ -31,6 +34,8 @@ import { UploadSessionsService } from "../../uploads/upload-sessions.service";
 import { MAX_WIKI_UPLOAD_BYTES } from "../uploads/upload-limits";
 import { WikiService } from "../wiki.service";
 
+@ApiTags("wiki")
+@ApiSessionAuth()
 @Controller("wiki")
 @UseGuards(AuthGuard)
 export class WikiArchifyController {
@@ -42,6 +47,9 @@ export class WikiArchifyController {
 
   @Post("flows")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
+  @ApiMultipartBody(CreateFlowDto, "file")
+  @ApiCreatedResponse({ type: WikiFlowResponseDto })
+  @ApiErrorResponses(400, 403, 409, 413, 429, 503, 507)
   @UploadAdmission("archify")
   @UseInterceptors(FileInterceptor("file", {
     storage: stagedUploadStorage,
@@ -51,7 +59,7 @@ export class WikiArchifyController {
     @CurrentUser() user: AuthUser,
     @Body() body: CreateFlowDto,
     @UploadedFile() file: Express.Multer.File | undefined,
-  ) {
+  ): Promise<WikiFlowResponseDto> {
     const { uploadId, ...details } = body;
     return this.uploads.withUpload(
       user,
@@ -62,6 +70,9 @@ export class WikiArchifyController {
 
   @Post("flows/inspect")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
+  @ApiMultipartBody(UploadReferenceDto, "file")
+  @ApiCreatedResponse({ type: FlowInspectionResponseDto })
+  @ApiErrorResponses(400, 403, 413, 429, 503, 507)
   @UploadAdmission("archify")
   @UseInterceptors(FileInterceptor("file", {
     storage: stagedUploadStorage,
@@ -71,7 +82,7 @@ export class WikiArchifyController {
     @CurrentUser() user: AuthUser,
     @Body() body: UploadReferenceDto,
     @UploadedFile() file: Express.Multer.File | undefined,
-  ) {
+  ): Promise<FlowInspectionResponseDto> {
     // The upload stays available after inspection: the same file is then stored by the create route.
     return this.uploads.withUpload(
       user,
@@ -82,6 +93,9 @@ export class WikiArchifyController {
 
   @Put("flows/:id")
   @UseGuards(AuthGuard, AdminGuard, MultipartUploadAdmissionGuard)
+  @ApiMultipartBody(UploadReferenceDto, "file")
+  @ApiOkResponse({ type: WikiFlowResponseDto })
+  @ApiErrorResponses(400, 403, 404, 409, 413, 429, 503, 507)
   @UploadAdmission("archify")
   @UseInterceptors(FileInterceptor("file", {
     storage: stagedUploadStorage,
@@ -92,7 +106,7 @@ export class WikiArchifyController {
     @Param("id") id: string,
     @Body() body: UploadReferenceDto,
     @UploadedFile() file: Express.Multer.File | undefined,
-  ) {
+  ): Promise<WikiFlowResponseDto> {
     return this.uploads.withUpload(
       user,
       { uploadId: body.uploadId, file, kinds: ["archify"], afterSuccess: "release", missingFileMessage: "Vui lòng chọn File .archify mới cho File Archify." },
@@ -102,13 +116,21 @@ export class WikiArchifyController {
 
   @Patch("flows/:id")
   @UseGuards(AuthGuard, AdminGuard)
-  async updateFlowDetails(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body() body: UpdateFlowDetailsDto) {
+  @ApiOkResponse({ type: WikiFlowResponseDto })
+  @ApiErrorResponses(400, 403, 404, 409)
+  async updateFlowDetails(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Body() body: UpdateFlowDetailsDto,
+  ): Promise<WikiFlowResponseDto> {
     return { flow: await this.wikiService.updateFlowDetails(user, id, body) };
   }
 
   @Delete("flows/:id")
   @UseGuards(AuthGuard, AdminGuard)
-  async deleteFlow(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+  @ApiOkResponse({ type: DeleteFlowResponseDto })
+  @ApiErrorResponses(403, 404)
+  async deleteFlow(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<DeleteFlowResponseDto> {
     const flow = await this.wikiService.deleteFlow(user, id);
     return {
       deletedFlowId: flow.id,
@@ -119,11 +141,15 @@ export class WikiArchifyController {
 
   @Post("flows/:id/extract")
   @UseGuards(AuthGuard, AdminGuard)
-  async extractFlow(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+  @ApiCreatedResponse({ type: WikiFlowResponseDto })
+  @ApiErrorResponses(403, 404, 409)
+  async extractFlow(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<WikiFlowResponseDto> {
     return { flow: await this.wikiService.extractExistingFlow(user, id) };
   }
 
   @Get("flows/:id/download")
+  @ApiFileResponse("application/zip", "The stored .archify archive.")
+  @ApiErrorResponses(404)
   async downloadFlow(@Param("id") id: string, @Res() response: Response) {
     const result = await this.wikiService.getFlowArchive(id);
     await sendStoredFile(
@@ -135,6 +161,9 @@ export class WikiArchifyController {
   }
 
   @Get("flows/:id/view")
+  @ApiQuery({ name: "controls", required: false, enum: ["zoom"], description: "Adds the zoom controls to the embedded page." })
+  @ApiFileResponse("text/html", "The flow entry page, ready to embed.")
+  @ApiErrorResponses(404)
   async viewFlow(
     @Param("id") id: string,
     @Query("controls") controls: string | undefined,

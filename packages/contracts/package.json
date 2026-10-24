@@ -1,5 +1,19 @@
 {
   "name": "@lumiere/contracts",
   "version": "0.1.0",
-  "private": true
+  "private": true,
+  "description": "Types of the HTTP API, generated from openapi.json. Types only: nothing here runs.",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts"
+    },
+    "./openapi.json": "./openapi.json"
+  },
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o src/api.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
+  }
 }

@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { IsIn, IsInt, IsISO8601, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 
@@ -7,14 +8,16 @@ export class AuditQueryDto {
   @IsInt()
   @Min(1)
   @Max(10_000)
-  page = 1;
+  @ApiPropertyOptional({ type: Number, default: 1, minimum: 1, maximum: 10_000 })
+  page: number = 1;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 30;
+  @ApiPropertyOptional({ type: Number, default: 30, minimum: 1, maximum: 100 })
+  limit: number = 30;
 
   @IsOptional()
   @IsString()

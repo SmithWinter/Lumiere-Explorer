@@ -20,6 +20,7 @@
     "typecheck:frontend": "pnpm --filter web typecheck",
     "typecheck:backend": "pnpm --filter api typecheck",
     "typecheck:all": "pnpm run typecheck:frontend && pnpm run typecheck:backend",
+    "contracts": "pnpm --filter api openapi && pnpm --filter @lumiere/contracts generate",
     "lint": "pnpm run lint:e2e && pnpm -r lint",
     "lint:e2e": "eslint e2e playwright.config.ts playwright.visual.config.ts",
     "test": "pnpm --filter api test",

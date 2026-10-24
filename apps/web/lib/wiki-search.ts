@@ -1,4 +1,5 @@
 import { categoryLabel, documentMatches, flowMatches, getCategoryPath } from "@/lib/wiki-formatters";
+import type { WikiSearchItem, WikiSearchResponse } from "@lumiere/contracts";
 import type { UploadedFlow, WikiCategory, WikiDocument } from "@/lib/wiki-types";
 
 export type WikiSearchCategoryResult = {
@@ -30,23 +31,8 @@ export type WikiSearchDocumentResult = {
 
 export type WikiSearchResult = WikiSearchCategoryResult | WikiSearchFlowResult | WikiSearchDocumentResult;
 
-export type WikiSearchApiItem = {
-  kind: "category" | "flow" | "document";
-  id: string;
-  categoryId: string | null;
-  title: string;
-  snippet: string;
-  indexStatus: "pending" | "ready" | "metadata_only" | "failed";
-  updatedAt: string;
-};
-
-export type WikiSearchApiResponse = {
-  page: number;
-  limit: number;
-  total: number;
-  items: WikiSearchApiItem[];
-  index: { fts: boolean };
-};
+export type WikiSearchApiItem = WikiSearchItem;
+export type WikiSearchApiResponse = WikiSearchResponse;
 
 export function normalizeWikiSearchQuery(value: string): string {
   return value.trim().toLocaleLowerCase("vi");
