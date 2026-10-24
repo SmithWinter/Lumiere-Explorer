@@ -10,7 +10,7 @@ import { uploadConflictDetails } from "../lib/upload-helpers";
 
 /** Uploads a dropped folder as one job, with overwrite confirmation on name conflicts. */
 export function useBatchUpload(upload: UploadState) {
-  const { manifest, isBatchUploading, setIsBatchUploading, setBatchProgress, setActiveBytes, setBatchError, setBatchTransfer, setOverwriteRequest, uploadControllerRef, categoryId, eligibleCount, onFolderCompleted, onUnauthorized, discardUpload } = upload;
+  const { manifest, isBatchUploading, setIsBatchUploading, setBatchProgress, setActiveBytes, setBatchError, setBatchTransfer, setOverwriteRequest, uploadControllerRef, categoryId, onFolderCompleted, onUnauthorized, discardUpload } = upload;
 
   // Closing the dialog stops a running batch instead of leaving it to upload in the background.
   useEffect(() => () => uploadControllerRef.current?.abort(), [uploadControllerRef]);

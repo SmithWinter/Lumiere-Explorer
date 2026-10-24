@@ -8,7 +8,7 @@ type UploadFooterProps = {
 };
 
 export function UploadFooter({ upload, handlers }: UploadFooterProps) {
-  const { file, manifest, transfer, isBatchUploading, batchProgress, isBatch, selectedFileError, eligibleCount, busy, destinationLabel, onClose, onSubmit } = upload;
+  const { file, manifest, transfer, isBatchUploading, batchProgress, isBatch, selectedFileError, eligibleCount, busy, destinationLabel, onClose } = upload;
   const { startBatchUpload, submitSingle, resetSelection } = handlers;
 
   return (

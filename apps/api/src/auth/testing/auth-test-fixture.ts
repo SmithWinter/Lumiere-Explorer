@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
 import { HttpException } from "@nestjs/common";
 import { DatabaseService } from "../../database/database.service";
 import { users } from "../../database/schema";

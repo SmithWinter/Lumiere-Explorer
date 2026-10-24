@@ -2,7 +2,6 @@ import { BadRequestException } from "@nestjs/common";
 import path from "node:path";
 import type { DocumentType } from "../../common/types";
 import { isDocumentStorageKeySafe } from "../../common/document-file";
-import { documents, flows } from "../../database/schema";
 import { wikiDataDirectory } from "../../common/storage-path";
 import { isSupportedFlowStorageKey } from "../files/archify/flow-file-name";
 

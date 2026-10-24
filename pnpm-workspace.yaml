@@ -5,3 +5,4 @@ minimumReleaseAgeExclude:
   - '@types/node@26.6.5'
 allowBuilds:
   better-sqlite3: true
+  unrs-resolver: false

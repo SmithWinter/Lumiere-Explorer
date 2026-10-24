@@ -1,5 +1,3 @@
-import { and } from "drizzle-orm";
-import { hasDocumentFileSignature } from "../../../common/document-file";
 import { MAX_WIKI_UPLOAD_BYTES } from "../../uploads/upload-limits";
 
 export const MAX_DOCUMENT_UPLOAD_BYTES = MAX_WIKI_UPLOAD_BYTES;

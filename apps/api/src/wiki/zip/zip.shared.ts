@@ -1,5 +1,4 @@
 import { type FileHandle } from "node:fs/promises";
-import { crc32 } from "node:zlib";
 
 export const MAX_ARCHIVE_ENTRIES = 5_000;
 export const MAX_EXTRACTED_BYTES = 200 * 1024 * 1024;

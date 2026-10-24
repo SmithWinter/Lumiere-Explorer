@@ -40,7 +40,6 @@ test("admin creates, uploads, opens, searches and downloads an Archify File", as
   await page.getByRole("button", { name: "Tạo thư mục", exact: true }).click();
   await expect(page.locator(".wiki-directory-category-row").filter({ hasText: "E2E Archify" })).toBeVisible();
 
-  const categoryRow = page.locator(".wiki-directory-category-row").filter({ hasText: "E2E Archify" });
   await page.getByRole("button", { name: "Mở thư mục E2E Archify" }).dblclick();
   await expect(page.getByRole("button", { name: "Tải lên", exact: true })).toBeVisible();
   await captureGuideScreenshot(page, `${prepareScreenshotDirectory()}/08-admin-folder-toolbar.png`);

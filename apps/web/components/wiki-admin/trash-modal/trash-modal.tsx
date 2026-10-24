@@ -15,7 +15,7 @@ import type { TrashModalProps } from "./types";
 export function TrashModal({ onClose, onChanged, onUnauthorized, page = false }: TrashModalProps) {
   const [confirmRequest, setConfirmRequest] = useState<WikiConfirmRequest | null>(null);
   const view = useTrashView({ onChanged, onUnauthorized, setConfirmRequest });
-  const { contextMenu, setContextMenu, busy, busyKey, loading, rows } = view;
+  const { contextMenu, setContextMenu, busy, loading, rows } = view;
 
   return (
     <>

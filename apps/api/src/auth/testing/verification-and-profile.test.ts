@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { otpChallenges, users } from "../../database/schema";
+import { otpChallenges } from "../../database/schema";
 import { MAX_PROFILE_AVATAR_BYTES } from "../auth.constants";
 import { KNOWN_EMAIL, createFixture, captureHttpFailure } from "./auth-test-fixture";
 

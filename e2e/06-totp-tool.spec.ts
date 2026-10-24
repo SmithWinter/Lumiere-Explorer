@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { DEV_OTP, ADMIN_EMAIL, installBrowserDiagnostics, loginAs } from "./support/wiki-test-helpers";
+import { ADMIN_EMAIL, installBrowserDiagnostics, loginAs } from "./support/wiki-test-helpers";
 
 // RFC 6238 Appendix B test secret (SHA-1, Base32 "12345678901234567890").
 const TOTP_TEST_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";

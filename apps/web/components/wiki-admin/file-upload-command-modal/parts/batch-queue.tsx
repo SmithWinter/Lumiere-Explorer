@@ -19,7 +19,7 @@ type BatchQueueProps = {
 };
 
 export function BatchQueue({ upload, handlers }: BatchQueueProps) {
-  const { file, manifest, progressItems, busy } = upload;
+  const { manifest, progressItems, busy } = upload;
   const { handlePreview } = handlers;
 
   return (

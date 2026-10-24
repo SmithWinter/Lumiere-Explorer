@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 
 import { isUnauthorizedError } from "@/lib/wiki-api";
 import { wikiErrorMessage } from "@/lib/wiki-errors";
@@ -41,7 +40,6 @@ type WikiWorkspaceProps = {
 
 export function WikiWorkspace({ mode = "explorer" }: WikiWorkspaceProps) {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
   const [session, setSession] = useState<WikiUser | null>(null);
   const isAdmin = session?.role === "admin";

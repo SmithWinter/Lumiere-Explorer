@@ -20,6 +20,8 @@
     "typecheck:frontend": "pnpm --filter web typecheck",
     "typecheck:backend": "pnpm --filter api typecheck",
     "typecheck:all": "pnpm run typecheck:frontend && pnpm run typecheck:backend",
+    "lint": "pnpm run lint:e2e && pnpm -r lint",
+    "lint:e2e": "eslint e2e playwright.config.ts playwright.visual.config.ts",
     "test": "pnpm --filter api test",
     "test:unit": "pnpm --filter web test:unit",
     "test:e2e": "playwright test",
@@ -31,6 +33,9 @@
     "@playwright/test": "1.55.1",
     "@types/node": "26.6.5",
     "concurrently": "^10.0.6",
-    "cross-env": "^10.1.0"
+    "cross-env": "^10.1.0",
+    "eslint": "10.13.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.0"
   }
 }

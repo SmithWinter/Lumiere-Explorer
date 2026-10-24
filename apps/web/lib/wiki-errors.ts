@@ -34,6 +34,9 @@ const FRIENDLY_ERROR_MESSAGES = [
 
 const VIETNAMESE_MESSAGE_PATTERN = /[À-ỹĐđ]/;
 
+// The parameter is part of the callers' contract (wikiErrorMessage passes it) but the
+// result always falls back to the generic message; kept so call sites stay unchanged.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function normalizeWikiErrorMessage(message: unknown, fallback = UNKNOWN_LUMIERE_ERROR_MESSAGE) {
   if (typeof message !== "string" || !message.trim()) {
     return UNKNOWN_LUMIERE_ERROR_MESSAGE;
