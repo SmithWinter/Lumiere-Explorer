@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { appendFile, open, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, open, rm, stat, writeFile } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 
 export const BACKUP_PASSWORD_MIN_LENGTH = 8;
@@ -224,9 +224,4 @@ export async function sha256File(filePath: string) {
     hash.update(chunk);
   }
   return hash.digest("hex");
-}
-
-export async function readEncryptedHeaderBytes(filePath: string) {
-  const metadata = await readEncryptedBackupHeader(filePath);
-  return metadata ? readFile(filePath).then((buffer) => buffer.subarray(0, metadata.ciphertextStart)) : null;
 }
