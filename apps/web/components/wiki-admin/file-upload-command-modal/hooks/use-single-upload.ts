@@ -49,7 +49,7 @@ export function useSingleUpload(upload: UploadState, inspectArchify: (file: File
       // The upload stays on the server while the user decides; the overwrite reuses it.
       setOverwriteRequest({
         title: "Ghi đè tệp trùng tên?",
-        message: "Tệp này đã tồn tại ở đúng thư mục đích. Nếu tiếp tục, nội dung hiện tại sẽ được thay thế và phiên bản cũ vẫn được giữ trong lịch sử.",
+        message: "Tệp này đã tồn tại ở đúng thư mục đích. Nếu tiếp tục, nội dung hiện tại sẽ bị thay thế vĩnh viễn và không thể khôi phục.",
         details: uploadConflictDetails(conflicts),
         confirmLabel: "Ghi đè tệp",
         tone: "warning",

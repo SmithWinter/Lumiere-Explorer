@@ -61,7 +61,7 @@ export function useBatchUpload(upload: UploadState) {
         if (conflicts.length > 0) {
           setOverwriteRequest({
             title: "Ghi đè tệp trùng tên?",
-            message: "Các tệp dưới đây đã tồn tại ở đúng thư mục đích. Nếu tiếp tục, nội dung hiện tại sẽ được thay thế và phiên bản cũ vẫn được giữ trong lịch sử.",
+            message: "Các tệp dưới đây đã tồn tại ở đúng thư mục đích. Nếu tiếp tục, nội dung hiện tại của chúng sẽ bị thay thế vĩnh viễn và không thể khôi phục.",
             details: uploadConflictDetails(conflicts),
             confirmLabel: "Ghi đè tệp",
             tone: "warning",

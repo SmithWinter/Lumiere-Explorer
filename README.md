@@ -141,9 +141,9 @@ apps/api/src/
     shared/                  context, storage and workspace snapshot shared by all domains
     folders/ trash/ paste/   Folder tree, Trash and copy/cut/paste (one domain class each)
     files/documents/         PDF, Markdown and image Files
-    files/archify/           Archify Files: manage/ (create, update, extract) and lifecycle/ (delete, purge, versions)
+    files/archify/           Archify Files: manage/ (create, update, extract) and lifecycle/ (delete, purge)
     uploads/ zip/            Folder-upload jobs and upload limits; Archify ZIP validation and extraction
-    search/ versions/        Folder, filename and content search; File version history
+    search/ versions/        Folder, filename and content search; purging version history left by older releases
     dto/                     request DTOs
 ```
 

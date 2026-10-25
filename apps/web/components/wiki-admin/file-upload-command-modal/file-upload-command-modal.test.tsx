@@ -103,6 +103,9 @@ describe("Upload dialog", () => {
     const user = await chooseFile(markdown());
     await user.click(screen.getByRole("button", { name: "Tải tệp lên" }));
     const confirm = await screen.findByRole("dialog", { name: "Ghi đè tệp trùng tên?" });
+    // Version history is not kept, so the warning must not promise the old content survives.
+    expect(confirm).toHaveTextContent("nội dung hiện tại sẽ bị thay thế vĩnh viễn và không thể khôi phục");
+    expect(confirm).not.toHaveTextContent("lịch sử");
     expect(props.onClose).not.toHaveBeenCalled();
 
     await user.click(within(confirm).getByRole("button", { name: "Ghi đè tệp" }));
