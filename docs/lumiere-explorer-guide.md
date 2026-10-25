@@ -2,7 +2,7 @@
 
 ## Giới thiệu và hướng dẫn sử dụng
 
-**Phiên bản tài liệu:** 19/10/2026
+**Phiên bản tài liệu:** 25/10/2026
 
 **Dành cho:** Thành viên và quản trị viên của Lumiere Explorer
 
@@ -367,7 +367,7 @@ Bạn cần File **.archify** được xuất từ Archify. Đây là một gói
 5. Với nhiều Files hoặc Folder, kiểm tra danh sách **Files sắp tải** gồm relative path, loại File, dung lượng, cảnh báo và các File sẽ bỏ qua.
 6. Chọn **Tải File lên** hoặc **Tải Files lên**. Mỗi File được upload độc lập và lỗi của một File không hủy các File hợp lệ khác.
 
-Nếu một File có cùng tên gốc đã tồn tại trong Folder đích, Explorer sẽ dừng trước khi ghi dữ liệu và hiển thị File nào sẽ bị thay thế cùng Folder đang chứa File đó. Chọn **Huỷ** để giữ nguyên File hiện tại hoặc **Ghi đè File**/**Ghi đè Files** để xác nhận. Chỉ sau khi xác nhận, nội dung mới được thay thế; tên hiển thị, Folder, định danh và lịch sử phiên bản của File cũ vẫn được giữ.
+Nếu một File có cùng tên gốc đã tồn tại trong Folder đích, Explorer sẽ dừng trước khi ghi dữ liệu và hiển thị File nào sẽ bị thay thế cùng Folder đang chứa File đó. Chọn **Huỷ** để giữ nguyên File hiện tại hoặc **Ghi đè File**/**Ghi đè Files** để xác nhận. Chỉ sau khi xác nhận, nội dung mới được thay thế; tên hiển thị, Folder và định danh của File vẫn giữ nguyên. Nội dung cũ bị thay thế vĩnh viễn và không thể khôi phục vì Lumiere Explorer không lưu lịch sử phiên bản; hãy tải bản sao lưu trước nếu cần giữ lại.
 
 File `.archify` chỉ được lưu sau khi backend kiểm tra lại cấu trúc Archify. PDF, Markdown và ảnh raster được kiểm tra chữ ký/nội dung cùng giới hạn kích thước trước khi lưu. Preview chỉ đọc dữ liệu cục bộ, không tạo File tạm trong kho.
 
